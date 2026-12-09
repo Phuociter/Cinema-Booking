@@ -17,11 +17,29 @@ namespace MovieBooking.Data.Repositories
         }
 
         // ==========================================
+        // 0. DANH MỤC BẮP NƯỚC (SNACK CATEGORIES)
+        // ==========================================
+        public async Task<IEnumerable<SnackCategory>> GetAllSnackCategoriesAsync()
+        {
+            return await _context.SnackCategories
+                .AsNoTracking()
+                .OrderBy(c => c.DisplayOrder)
+                .ThenBy(c => c.Name)
+                .ToListAsync();
+        }
+
+        public Task<bool> SnackCategoryExistsAsync(Guid id)
+        {
+            return _context.SnackCategories.AnyAsync(c => c.Id == id);
+        }
+
+        // ==========================================
         // 1. QUẢN LÝ DANH MỤC MASTER
         // ==========================================
         public async Task<IEnumerable<Snack>> GetAllActiveSnacksAsync()
         {
             return await _context.Snacks
+                .Include(s => s.Category)
                 .AsNoTracking()
                 .Where(s => s.DeletedAt == null)
                 .ToListAsync();
@@ -56,6 +74,7 @@ namespace MovieBooking.Data.Repositories
         {
             var query = _context.CinemaSnacks
                 .Include(cs => cs.Snack)
+                    .ThenInclude(s => s.Category)
                 .AsNoTracking()
                 .Where(cs => cs.CinemaId == cinemaId && cs.Snack.DeletedAt == null);
 

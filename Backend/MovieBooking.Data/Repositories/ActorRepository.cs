@@ -148,4 +148,35 @@ public class ActorRepository : GenericRepository<Actor>, IActorRepository
                 (!excludeId.HasValue || actor.Id != excludeId.Value),
             cancellationToken);
     }
+
+    public Task<Actor?> GetActorByIdForUpdateAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Actors.FirstOrDefaultAsync(
+            actor => actor.Id == id,
+            cancellationToken);
+    }
+
+    public Task<Actor?> GetActorByNameForUpdateAsync(
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedName = name.Trim().ToLower();
+
+        return _context.Actors.FirstOrDefaultAsync(
+            actor => actor.Name.ToLower() == normalizedName,
+            cancellationToken);
+    }
+
+    public void TrackNewActor(Actor actor)
+    {
+        _context.Actors.Add(actor);
+    }
+
+    public Task SaveChangesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return _context.SaveChangesAsync(cancellationToken);
+    }
 }

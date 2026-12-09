@@ -4,9 +4,10 @@
 --   1. Chuẩn hóa font tiếng Việt có dấu UTF-8 (Thể loại, Phim, Bắp nước)
 --   2. Phân bổ 100 cụm rạp phủ kín trọn vẹn 34 Tỉnh / Thành phố
 --   3. Cập nhật đa dạng loại phòng chiếu (2D, 3D, IMAX, GOLDCLASS)
---   4. Sinh 36,000 suất chiếu đa dạng phủ trọn 30 ngày (nhiều khung giờ sáng/trưa/chiều/tối/đêm)
+--   4. Sinh 37,200 suất chiếu đa dạng phủ trọn toàn bộ tháng 12 (01/12 đến 31/12, nhiều khung giờ sáng/trưa/chiều/tối/đêm)
 --   5. Khởi tạo toàn bộ ghế suất chiếu kèm trạng thái thực tế
 --   6. Bổ sung thời hạn hết hạn cho đơn đặt vé
+--   7. (v2) Nâng cấp lên 25 bảng: cities, snack_categories, user_favorites
 -- Cách chạy an toàn (tránh lỗi font trên terminal Windows):
 --   Cách 1 (khuyến nghị cho mọi OS):
 --     docker cp data/update_database.sql cinema-postgres:/tmp/update_database.sql
@@ -290,7 +291,7 @@ FROM (
 WHERE u.id = sub.id;
 
 -- ============================================================
--- PHẦN 2: TÁI TẠO SUẤT CHIẾU 30 NGÀY ĐA DẠNG KHUNG GIỜ
+-- PHẦN 2: TÁI TẠO SUẤT CHIẾU PHỦ TOÀN BỘ THÁNG 12 (01/12 - 31/12)
 -- ============================================================
 
 -- 1. Xóa các suất chiếu cũ chưa có vé đặt
@@ -301,16 +302,17 @@ WHERE id NOT IN (
     JOIN tickets t ON t.showtime_seat_id = ss.id
 );
 
--- 2. Bảng tạm 200 phòng chiếu kèm số thứ tự rạp và số thứ tự phòng (1 hoặc 2)
+-- 2. Bảng tạm phòng chiếu kèm số thứ tự rạp và số thứ tự phòng (1 hoặc 2)
 CREATE TEMP TABLE temp_audis AS
 SELECT 
     a.id AS auditorium_id,
     c.id AS cinema_id,
-    substring(c.id::text from 25)::int AS cinema_no,
+    dense_rank() OVER (ORDER BY c.id)::int AS cinema_no,
     CASE WHEN a.name = 'Phòng 1' THEN 1 ELSE 2 END AS room_no,
     a.hall_type
 FROM auditoriums a
-JOIN cinemas c ON a.cinema_id = c.id;
+JOIN cinemas c ON a.cinema_id = c.id
+WHERE a.deleted_at IS NULL AND c.deleted_at IS NULL;
 
 -- 3. Bảng tạm khung giờ chiếu đa dạng, tự nhiên theo từng phòng
 -- Phòng 1: 08:30, 11:15, 14:00, 16:45, 19:30, 22:15 (cách 165 phút > max thời lượng 144p)
@@ -331,7 +333,7 @@ SELECT room_no, slot_no, slot_time FROM (VALUES
     (2, 6, TIME '23:00:00')
 ) AS s(room_no, slot_no, slot_time);
 
--- 4. Bảng tạm chứa danh sách 100 phim hiện có
+-- 4. Bảng tạm chứa danh sách phim hiện có
 CREATE TEMP TABLE temp_movies AS
 SELECT 
     id AS movie_id, 
@@ -340,14 +342,13 @@ SELECT
 FROM movies
 WHERE deleted_at IS NULL;
 
--- 4b. Bảng tạm phân bổ phim hoạt động cho từng ngày (20 phim ngày thường, 24 phim cuối tuần)
--- Giúp danh sách phim mỗi ngày thay đổi đa dạng, bám sát vòng đời chiếu rạp thực tế
+-- 4b. Bảng tạm phân bổ phim hoạt động cho từng ngày trong tháng 12 (01/12 đến 31/12 = 31 ngày)
 CREATE TEMP TABLE temp_day_movies AS
 SELECT 
     d.day_offset,
     row_number() OVER (PARTITION BY d.day_offset ORDER BY sub.ptype, sub.movie_no) AS rn,
     sub.movie_no
-FROM generate_series(0, 29) d(day_offset)
+FROM generate_series(0, 30) d(day_offset)
 CROSS JOIN LATERAL (
     -- 4 Phim bom tấn trụ rạp suốt tháng trong khung giờ vàng
     SELECT 1 AS ptype, m AS movie_no FROM generate_series(1, 4) m
@@ -357,7 +358,7 @@ CROSS JOIN LATERAL (
     UNION ALL
     -- 4 Phim Sneak-preview chỉ chiếu vào cuối tuần (Thứ 6, Thứ 7, Chủ Nhật)
     SELECT 3 AS ptype, 97 + ((d.day_offset + k) % 4) AS movie_no FROM generate_series(0, 3) k
-    WHERE EXTRACT(DOW FROM CURRENT_DATE + d.day_offset) IN (0, 5, 6)
+    WHERE EXTRACT(DOW FROM make_date(EXTRACT(YEAR FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int, 12, 1) + d.day_offset) IN (0, 5, 6)
 ) sub;
 
 CREATE TEMP TABLE temp_day_counts AS
@@ -365,16 +366,15 @@ SELECT day_offset, COUNT(*) AS total_movies_in_day
 FROM temp_day_movies
 GROUP BY day_offset;
 
--- 5. Sinh 36,000 suất chiếu: 30 ngày x 200 phòng x 6 ca = 1,200 suất/ngày
--- Mỗi phim có 48-60 suất chiếu/ngày trải đều sáng-trưa-chiều-tối khắp các rạp
+-- 5. Sinh 37,200 suất chiếu: 31 ngày tháng 12 x 200 phòng x 6 ca = 1,200 suất/ngày
 CREATE TEMP TABLE temp_new_showtimes AS
 SELECT 
     gen_random_uuid() AS id,
     m.movie_id,
     a.auditorium_id,
     d.day_offset,
-    (((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day_offset) + s.slot_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS start_time,
-    ((((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + d.day_offset) + s.slot_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' + (m.duration_min || ' minutes')::interval) AS end_time,
+    ((make_date(EXTRACT(YEAR FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int, 12, 1) + d.day_offset) + s.slot_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS start_time,
+    (((make_date(EXTRACT(YEAR FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int, 12, 1) + d.day_offset) + s.slot_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' + (m.duration_min || ' minutes')::interval) AS end_time,
     CASE 
       WHEN a.hall_type = 'IMAX' THEN 120000
       WHEN a.hall_type = 'GOLDCLASS' THEN 150000
@@ -382,7 +382,7 @@ SELECT
       ELSE 75000
     END::numeric AS base_price,
     'scheduled'::varchar(20) AS status
-FROM generate_series(0, 29) AS d(day_offset)
+FROM generate_series(0, 30) AS d(day_offset)
 JOIN temp_day_counts dc ON dc.day_offset = d.day_offset
 CROSS JOIN temp_audis a
 JOIN temp_room_slots s ON a.room_no = s.room_no
@@ -408,11 +408,122 @@ SELECT
     t.id,
     se.id,
     CASE 
-      WHEN t.day_offset <= 1 AND se.seat_code IN ('D4','D5','E4','E5','C3','C4','C5') THEN 'reserved'
+      WHEN (make_date(EXTRACT(YEAR FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int, 12, 1) + t.day_offset)
+           BETWEEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+               AND ((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + 1)
+       AND se.seat_code IN ('D4','D5','E4','E5','C3','C4','C5') THEN 'reserved'
       ELSE 'available'
     END
 FROM temp_new_showtimes t
 JOIN seats se ON se.auditorium_id = t.auditorium_id
 WHERE EXISTS (SELECT 1 FROM showtimes st WHERE st.id = t.id);
+
+-- ============================================================
+-- PHẦN 3 (v2): NÂNG CẤP SCHEMA LÊN 25 BẢNG (cities, snack_categories, user_favorites)
+-- ============================================================
+
+-- 3.1. Bảng cities (tách chuẩn hóa 3NF từ cinemas.city, giữ nguyên cột city để tương thích ngược)
+CREATE TABLE IF NOT EXISTS cities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(100) NOT NULL UNIQUE,
+    code VARCHAR(20) NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO cities (id, name)
+SELECT gen_random_uuid(), TRIM(c.city)
+FROM cinemas c
+WHERE c.city IS NOT NULL AND TRIM(c.city) <> ''
+GROUP BY TRIM(c.city)
+ON CONFLICT (name) DO NOTHING;
+
+UPDATE cities SET code = 'HCM' WHERE name = 'Hồ Chí Minh' AND code IS NULL;
+UPDATE cities SET code = 'HN'  WHERE name = 'Hà Nội'      AND code IS NULL;
+UPDATE cities SET code = 'DN'  WHERE name = 'Đà Nẵng'     AND code IS NULL;
+UPDATE cities SET code = 'HP'  WHERE name = 'Hải Phòng'   AND code IS NULL;
+UPDATE cities SET code = 'CT'  WHERE name = 'Cần Thơ'     AND code IS NULL;
+
+ALTER TABLE cinemas
+ADD COLUMN IF NOT EXISTS city_id UUID NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_cinemas_city_id') THEN
+        ALTER TABLE cinemas
+        ADD CONSTRAINT fk_cinemas_city_id
+        FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_cinemas_city_id ON cinemas(city_id);
+
+UPDATE cinemas c
+SET city_id = ct.id
+FROM cities ct
+WHERE c.city IS NOT NULL
+  AND LOWER(TRIM(c.city)) = LOWER(TRIM(ct.name))
+  AND (c.city_id IS NULL OR c.city_id <> ct.id);
+
+-- 3.2. Bảng snack_categories (tách danh mục bắp nước cho snacks)
+CREATE TABLE IF NOT EXISTS snack_categories (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT NULL,
+    display_order INT NOT NULL DEFAULT 0,
+    deleted_at TIMESTAMPTZ NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_snack_categories_deleted_at ON snack_categories(deleted_at);
+
+INSERT INTO snack_categories (id, name, description, display_order)
+VALUES
+    ('00000010-0000-0000-0000-000000000001'::uuid, 'Combo',      'Combo tiết kiệm gồm bắp và nước',       1),
+    ('00000010-0000-0000-0000-000000000002'::uuid, 'Bắp rang',   'Các loại bắp rang bơ, caramel, phô mai', 2),
+    ('00000010-0000-0000-0000-000000000003'::uuid, 'Nước uống',  'Nước ngọt có gas, trà sữa, nước suối',   3),
+    ('00000010-0000-0000-0000-000000000004'::uuid, 'Đồ ăn nhẹ',  'Snack, hot dog, nachos, kẹo, bánh mì',   4)
+ON CONFLICT (name) DO NOTHING;
+
+ALTER TABLE snacks
+ADD COLUMN IF NOT EXISTS category_id UUID NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_snacks_category_id') THEN
+        ALTER TABLE snacks
+        ADD CONSTRAINT fk_snacks_category_id
+        FOREIGN KEY (category_id) REFERENCES snack_categories(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_snacks_category_id ON snacks(category_id);
+
+UPDATE snacks s
+SET category_id = CASE
+    WHEN s.name ILIKE '%combo%' THEN (SELECT id FROM snack_categories WHERE name = 'Combo' LIMIT 1)
+    WHEN s.name ILIKE '%bắp%' OR s.name ILIKE '%pop%corn%' THEN (SELECT id FROM snack_categories WHERE name = 'Bắp rang' LIMIT 1)
+    WHEN s.name ILIKE '%nước%' OR s.name ILIKE '%trà%' OR s.name ILIKE '%coca%' OR s.name ILIKE '%pepsi%' THEN (SELECT id FROM snack_categories WHERE name = 'Nước uống' LIMIT 1)
+    ELSE (SELECT id FROM snack_categories WHERE name = 'Đồ ăn nhẹ' LIMIT 1)
+END
+WHERE s.category_id IS NULL;
+
+-- 3.3. Bảng user_favorites (lưu phim yêu thích của người dùng)
+CREATE TABLE IF NOT EXISTS user_favorites (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    movie_id UUID NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, movie_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_favorites_movie_id ON user_favorites(movie_id);
+
+INSERT INTO user_favorites (user_id, movie_id, created_at)
+SELECT u.id, m.id, now()
+FROM (
+    SELECT id FROM users WHERE email LIKE 'khachhang%@example.com' ORDER BY email LIMIT 10
+) u
+CROSS JOIN (
+    SELECT id FROM movies WHERE deleted_at IS NULL ORDER BY rating_score DESC NULLS LAST, id LIMIT 3
+) m
+ON CONFLICT (user_id, movie_id) DO NOTHING;
 
 COMMIT;

@@ -16,6 +16,9 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { axiosInstance } from '../api';
+import { useFavorites, FAVORITES_EVENT } from '../api/useFavorites';
+import { useAuth } from '../auth/AuthContext';
+import toast from 'react-hot-toast';
 import BlurCircle from '../components/BlurCircle';
 import MovieCard from '../components/MovieCard';
 import CityShowtimeModal from '../components/booking/CityShowtimeModal';
@@ -59,6 +62,7 @@ const ActorAvatar = ({ actor }) => {
 const MovieDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, isAuthenticated, openLoginModal } = useAuth();
 
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,18 +86,16 @@ const MovieDetail = () => {
         if (!isMounted) return;
         setMovie(data);
 
-        // Kiểm tra danh sách yêu thích trong localStorage
-        let favorites = [];
-        try {
-          const stored = JSON.parse(localStorage.getItem('cinema_favorites') || '[]');
-          favorites = Array.isArray(stored) ? stored : [];
-        } catch {
-          favorites = [];
+        // Kiểm tra danh sách yêu thích từ API /api/favorites (nếu đã đăng nhập)
+        if (isAuthenticated && user?.id) {
+          await useFavorites.ensureLoaded(user.id);
+          if (isMounted) {
+            const currentMovieId = data.id ?? data._id;
+            setIsFavorite(useFavorites.isFavorite(currentMovieId));
+          }
+        } else if (isMounted) {
+          setIsFavorite(false);
         }
-        const currentMovieId = data.id ?? data._id;
-        setIsFavorite(favorites.some(
-          (item) => String(item.id ?? item._id) === String(currentMovieId)
-        ));
 
         // Nạp thêm danh sách phim gợi ý thật từ Backend
         try {
@@ -119,7 +121,17 @@ const MovieDetail = () => {
     return () => {
       isMounted = false;
     };
-  }, [id, refreshKey]);
+  }, [id, refreshKey, isAuthenticated, user?.id]);
+
+  useEffect(() => {
+    const syncFavorite = () => {
+      if (movie) {
+        setIsFavorite(isAuthenticated && useFavorites.isFavorite(movie.id ?? movie._id));
+      }
+    };
+    window.addEventListener(FAVORITES_EVENT, syncFavorite);
+    return () => window.removeEventListener(FAVORITES_EVENT, syncFavorite);
+  }, [movie, isAuthenticated]);
 
 
   // Đồng bộ chi tiết phim khi Admin thêm, sửa hoặc xóa phim.
@@ -163,35 +175,32 @@ const MovieDetail = () => {
       if (connection) void connection.stop().catch(() => {});
     };
   }, []);
-  // Toggle yêu thích và đồng bộ với các component khác
-  const toggleFavorite = () => {
+  // Toggle yêu thích và đồng bộ DB (user_favorites)
+  const toggleFavorite = async () => {
     if (!movie) return;
 
-    let favorites = [];
-    try {
-      const stored = JSON.parse(localStorage.getItem('cinema_favorites') || '[]');
-      favorites = Array.isArray(stored) ? stored : [];
-    } catch {
-      favorites = [];
+    if (!isAuthenticated) {
+      toast('Vui lòng đăng nhập để lưu phim yêu thích!', { icon: '🔒' });
+      openLoginModal();
+      return;
     }
 
     const movieId = movie.id ?? movie._id;
-    const alreadyFavorite = favorites.some(
-      (item) => String(item.id ?? item._id) === String(movieId)
-    );
-
-    const updatedFavorites = alreadyFavorite
-      ? favorites.filter(
-          (item) => String(item.id ?? item._id) !== String(movieId)
-        )
-      : [...favorites, movie];
+    const alreadyFavorite = useFavorites.isFavorite(movieId);
 
     try {
-      localStorage.setItem('cinema_favorites', JSON.stringify(updatedFavorites));
-      setIsFavorite(!alreadyFavorite);
-      window.dispatchEvent(new Event('cinema-favorites-updated'));
+      if (alreadyFavorite) {
+        await useFavorites.removeFavorite(movieId);
+        setIsFavorite(false);
+        toast.success('Đã bỏ phim khỏi danh sách yêu thích.');
+      } else {
+        await useFavorites.addFavorite(movie);
+        setIsFavorite(true);
+        toast.success('Đã thêm phim vào danh sách yêu thích.');
+      }
     } catch (error) {
       console.error('Không thể cập nhật danh sách yêu thích:', error);
+      toast.error(error?.message || 'Không thể cập nhật danh sách yêu thích.');
     }
   };
 

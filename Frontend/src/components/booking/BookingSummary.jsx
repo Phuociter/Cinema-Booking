@@ -227,7 +227,14 @@ const BookingSummary = ({ showtimeId, cinemaId, selectedSeats = [], totalHoldPri
                                     className="w-12 h-12 object-cover rounded-lg border border-white/10"
                                 />
                                 <div>
-                                    <h4 className="text-sm font-semibold text-white">{snack.name}</h4>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        <h4 className="text-sm font-semibold text-white">{snack.name}</h4>
+                                        {snack.categoryName && (
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300">
+                                                {snack.categoryName}
+                                            </span>
+                                        )}
+                                    </div>
                                     <p className="text-xs text-red-400 font-medium">{(snack.price || 0).toLocaleString('vi-VN')} đ</p>
                                 </div>
                             </div>

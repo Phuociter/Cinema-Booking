@@ -13,4 +13,6 @@ public interface IShowtimeSeatRepository : IGenericRepository<ShowtimeSeat>
     Task<ShowtimeSeat?> GetByShowtimeAndSeatAsync(Guid showtimeId, Guid seatId);
     Task<List<Ticket>> GetActiveTicketsAsync(IEnumerable<Guid> showtimeSeatIds);
     Task<Ticket?> GetActiveTicketForSeatAsync(Guid showtimeSeatId);
+    Task<List<ShowtimeSeat>> GetByShowtimeAndSeatOrShowtimeSeatIdsAsync(Guid showtimeId, IEnumerable<Guid> ids);
+    Task<List<Guid>> GetAvailableShowtimeSeatIdsAsync(Guid showtimeId, IEnumerable<Guid> showtimeSeatIds);
 }

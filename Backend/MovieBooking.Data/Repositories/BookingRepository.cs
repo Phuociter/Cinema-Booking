@@ -42,6 +42,28 @@ public class BookingRepository : GenericRepository<Booking>, IBookingRepository
             .ToListAsync();
     }
 
+    public async Task<Booking?> GetUserPendingBookingForShowtimeAsync(Guid userId, Guid showtimeId)
+    {
+        return await _dbSet
+            .Include(b => b.Tickets)
+                .ThenInclude(t => t.ShowtimeSeat)
+            .FirstOrDefaultAsync(b => b.UserId == userId
+                                   && b.Status == "pending"
+                                   && b.Tickets.Any(t => t.ShowtimeSeat != null && t.ShowtimeSeat.ShowtimeId == showtimeId));
+    }
+
+    public async Task<List<Booking>> GetExpiredPendingBookingsForShowtimeAsync(Guid showtimeId, DateTime nowUtc)
+    {
+        return await _dbSet
+            .Include(b => b.Tickets)
+                .ThenInclude(t => t.ShowtimeSeat)
+            .Where(b => b.Status == "pending"
+                     && b.ExpiresAt != null
+                     && b.ExpiresAt < nowUtc
+                     && b.Tickets.Any(t => t.ShowtimeSeat != null && t.ShowtimeSeat.ShowtimeId == showtimeId))
+            .ToListAsync();
+    }
+
     public void RemoveTickets(IEnumerable<Ticket> tickets)
     {
         _context.Tickets.RemoveRange(tickets);

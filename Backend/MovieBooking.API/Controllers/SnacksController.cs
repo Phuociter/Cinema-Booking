@@ -18,6 +18,17 @@ namespace MovieBooking.API.Controllers
         }
 
         // ==========================================
+        // 0. DANH MỤC BẮP NƯỚC (PUBLIC)
+        // ==========================================
+
+        [HttpGet("api/snack-categories")]
+        public async Task<IActionResult> GetAllSnackCategories()
+        {
+            var categories = await _snackService.GetAllSnackCategoriesAsync();
+            return Ok(categories);
+        }
+
+        // ==========================================
         // 1. QUẢN LÝ DANH MỤC MASTER (ADMIN)
         // ==========================================
 

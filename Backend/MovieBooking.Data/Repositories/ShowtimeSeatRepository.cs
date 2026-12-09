@@ -82,4 +82,26 @@ public class ShowtimeSeatRepository : GenericRepository<ShowtimeSeat>, IShowtime
                      && (t.Booking.Status == "success" || t.Booking.Status == "pending"))
             .FirstOrDefaultAsync();
     }
+
+    public async Task<List<ShowtimeSeat>> GetByShowtimeAndSeatOrShowtimeSeatIdsAsync(Guid showtimeId, IEnumerable<Guid> ids)
+    {
+        var idList = ids.ToList();
+        return await _dbSet
+            .Include(ss => ss.Seat)
+            .Where(ss => ss.ShowtimeId == showtimeId
+                      && (idList.Contains(ss.SeatId) || idList.Contains(ss.Id)))
+            .ToListAsync();
+    }
+
+    public async Task<List<Guid>> GetAvailableShowtimeSeatIdsAsync(Guid showtimeId, IEnumerable<Guid> showtimeSeatIds)
+    {
+        var idList = showtimeSeatIds.ToList();
+        return await _dbSet
+            .AsNoTracking()
+            .Where(ss => ss.ShowtimeId == showtimeId
+                      && idList.Contains(ss.Id)
+                      && ss.Status == "available")
+            .Select(ss => ss.Id)
+            .ToListAsync();
+    }
 }

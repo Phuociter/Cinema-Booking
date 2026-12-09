@@ -9,6 +9,8 @@ public interface IBookingRepository : IGenericRepository<Booking>
 
     // Refactored methods
     Task<List<Booking>> GetByShowtimeWithTicketsAsync(Guid showtimeId);
+    Task<Booking?> GetUserPendingBookingForShowtimeAsync(Guid userId, Guid showtimeId);
+    Task<List<Booking>> GetExpiredPendingBookingsForShowtimeAsync(Guid showtimeId, DateTime nowUtc);
     void RemoveTickets(IEnumerable<Ticket> tickets);
 
     // Admin methods

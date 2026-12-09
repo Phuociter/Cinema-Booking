@@ -5,6 +5,11 @@ import axiosInstance from './axiosInstance';
  * Quản lý toàn bộ API Cụm rạp, Phòng chiếu, Loại ghế và Sơ đồ ghế mẫu
  */
 export const useCinemas = {
+  // Lấy danh sách tỉnh/thành phố chuẩn hóa từ bảng cities
+  getCities: async () => {
+    return await axiosInstance.get('/cities');
+  },
+
   // Lấy danh sách cụm rạp (hỗ trợ lọc theo thành phố)
   getCinemas: async (city = null) => {
     const params = city ? { city } : {};

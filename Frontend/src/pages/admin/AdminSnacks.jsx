@@ -8,6 +8,7 @@ const AdminSnacks = () => {
     // 1. CÁC STATE QUẢN LÝ DỮ LIỆU VÀ LỌC
     // ==========================================
     const [cinemas, setCinemas] = useState([]);
+    const [categories, setCategories] = useState([]);
     const [selectedCinemaId, setSelectedCinemaId] = useState('');
     const [filterCategory, setFilterCategory] = useState('all'); // State bộ lọc phân loại mới
 
@@ -79,8 +80,12 @@ const AdminSnacks = () => {
 
     const fetchMasterSnacks = async () => {
         try {
-            const res = await axiosInstance.get('/snacks'); // Kho tổng master snacks
+            const [res, catRes] = await Promise.all([
+                axiosInstance.get('/snacks'), // Kho tổng master snacks
+                axiosInstance.get('/snack-categories').catch(() => [])
+            ]);
             setMasterSnacks(Array.isArray(res) ? res : res?.data || []);
+            setCategories(Array.isArray(catRes) ? catRes : catRes?.data || []);
         } catch {
             toast.error('Không thể tải dữ liệu kho tổng!');
         }
@@ -202,8 +207,10 @@ const AdminSnacks = () => {
         }
     };
 
-    // Áp dụng bộ lọc phân loại trước khi render
-    const filteredSnacks = cinemaSnacks.filter(snack => filterCategory === 'all' || snack.category === filterCategory);
+    // Áp dụng bộ lọc phân loại trước khi render (theo categoryId từ bảng snack_categories)
+    const filteredSnacks = cinemaSnacks.filter(
+        snack => filterCategory === 'all' || snack.categoryId === filterCategory
+    );
 
 
     // ==========================================
@@ -251,9 +258,9 @@ const AdminSnacks = () => {
                         onChange={(e) => setFilterCategory(e.target.value)}
                     >
                         <option value="all">Tất cả món</option>
-                        <option value="popcorn">Đồ ăn nhẹ</option>
-                        <option value="drink">Nước giải khát</option>
-                        <option value="combo">Combo</option>
+                        {categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>{cat.name}</option>
+                        ))}
                     </select>
                 </div>
             </div>
@@ -289,7 +296,7 @@ const AdminSnacks = () => {
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className="px-3 py-1 bg-gray-800 text-gray-300 text-xs rounded-full border border-gray-700">
-                                                {snack.category === 'popcorn' ? 'Đồ ăn nhẹ' : snack.category === 'drink' ? 'Nước giải khát' : 'Combo'}
+                                                {snack.categoryName || 'Chưa phân loại'}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 font-semibold text-[#00ff88]">

@@ -72,6 +72,7 @@ builder.Services.AddScoped<IMovieRepository, MovieRepository>();
 builder.Services.AddScoped<IGenreRepository, GenreRepository>();
 builder.Services.AddScoped<IActorRepository, ActorRepository>();
 builder.Services.AddScoped<ICinemaRepository, CinemaRepository>();
+builder.Services.AddScoped<IFavoriteRepository, FavoriteRepository>();
 
 // 5. Register Redis Cache (Singleton)
 var redisConnectionString = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
@@ -88,6 +89,7 @@ builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<IActorService, ActorService>();
 builder.Services.AddScoped<IScheduleService, ScheduleService>();
 builder.Services.AddScoped<IShowtimeSeatService, ShowtimeSeatService>();
+builder.Services.AddScoped<ISeatHoldService, SeatHoldService>();
 builder.Services.AddScoped<ISnackService, SnackService>();
 builder.Services.AddScoped<ICinemaService, CinemaService>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
@@ -96,6 +98,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddHttpClient<IAuthService, AuthService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAdminBookingService, AdminBookingService>();
+builder.Services.AddScoped<IFavoriteService, FavoriteService>();
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddScoped<SmtpEmailSender>();
@@ -117,8 +120,9 @@ else
 const string InternalScheme = "InternalJwt";
 const string ClerkScheme = "ClerkJwt";
 
-var jwtSecret = builder.Configuration["Jwt:Key"] 
-    ?? Environment.GetEnvironmentVariable("JWT_SECRET");
+var jwtSecret = builder.Configuration["JWT_SECRET"]
+    ?? Environment.GetEnvironmentVariable("JWT_SECRET")
+    ?? builder.Configuration["Jwt:Key"];
 
 if (string.IsNullOrWhiteSpace(jwtSecret) || jwtSecret.Length < 32)
 {
@@ -272,7 +276,7 @@ static void LoadDotEnv(WebApplicationBuilder builder)
             {
                 Environment.SetEnvironmentVariable(key, val);
             }
-            builder.Configuration[key] = val;
+            builder.Configuration[key.Replace("__", ":")] = val;
         }
     }
 }

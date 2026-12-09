@@ -1,4 +1,4 @@
-﻿using MovieBooking.Data.Entities;
+using MovieBooking.Data.Entities;
 
 namespace MovieBooking.Data.Repositories.Interfaces;
 
@@ -37,5 +37,18 @@ public interface IActorRepository
     Task<bool> ExistsByNameAsync(
         string name,
         Guid? excludeId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<Actor?> GetActorByIdForUpdateAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task<Actor?> GetActorByNameForUpdateAsync(
+        string name,
+        CancellationToken cancellationToken = default);
+
+    void TrackNewActor(Actor actor);
+
+    Task SaveChangesAsync(
         CancellationToken cancellationToken = default);
 }

@@ -1,6 +1,16 @@
 import axiosInstance from './axiosInstance';
 
 export const useSnacks = {
+    getSnackCategories: async () => {
+        try {
+            const response = await axiosInstance.get('/snack-categories');
+            return Array.isArray(response) ? response : response?.data || [];
+        } catch (error) {
+            console.error("Lỗi khi lấy danh mục bắp nước:", error);
+            return [];
+        }
+    },
+
     getAllSnacks: async () => {
         try {
             const response = await axiosInstance.get('/snacks');

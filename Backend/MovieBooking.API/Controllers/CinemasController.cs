@@ -20,6 +20,14 @@ public class CinemasController : ControllerBase
     // PUBLIC
     // ============================================================
 
+    // GET /api/cities
+    [HttpGet("cities")]
+    public async Task<IActionResult> GetCities()
+    {
+        var cities = await _cinemaService.GetCitiesAsync();
+        return Ok(cities);
+    }
+
     // GET /api/cinemas
     // GET /api/cinemas?city=Ho Chi Minh
     [HttpGet("cinemas")]

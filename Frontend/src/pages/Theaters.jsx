@@ -26,6 +26,7 @@ const Theaters = () => {
   const navigate = useNavigate();
 
   const [theaters, setTheaters] = useState([]);
+  const [cityList, setCityList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -33,13 +34,17 @@ const Theaters = () => {
   const [selectedCity, setSelectedCity] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Gọi API lấy danh sách cụm rạp
+  // Gọi API lấy danh sách cụm rạp và tỉnh/thành phố
   const fetchCinemas = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await useCinemas.getCinemas();
-      setTheaters(Array.isArray(data) ? data : []);
+      const [cinemaData, citiesData] = await Promise.all([
+        useCinemas.getCinemas(),
+        useCinemas.getCities().catch(() => [])
+      ]);
+      setTheaters(Array.isArray(cinemaData) ? cinemaData : []);
+      setCityList(Array.isArray(citiesData) ? citiesData : []);
     } catch (err) {
       console.error('Lỗi khi tải danh sách cụm rạp:', err);
       setError(err?.message || 'Không thể tải danh sách cụm rạp từ máy chủ.');
@@ -57,13 +62,13 @@ const Theaters = () => {
     setCurrentPage(1);
   }, [searchQuery, selectedCity]);
 
-  // Trích xuất danh sách thành phố duy nhất
+  // Trích xuất danh sách thành phố từ bảng cities (fallback từ theaters)
   const uniqueCities = useMemo(() => {
-    const cities = theaters
-      .map((t) => t.city?.trim())
-      .filter((city) => Boolean(city));
-    return ['all', ...Array.from(new Set(cities))];
-  }, [theaters]);
+    const fromApi = cityList.map((c) => c.name?.trim()).filter(Boolean);
+    const fromTheaters = theaters.map((t) => t.city?.trim()).filter(Boolean);
+    const merged = fromApi.length > 0 ? fromApi : fromTheaters;
+    return ['all', ...Array.from(new Set(merged))];
+  }, [cityList, theaters]);
 
   // Lọc theo search query và thành phố
   const filteredTheaters = useMemo(() => {

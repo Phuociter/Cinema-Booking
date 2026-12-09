@@ -319,7 +319,9 @@ public sealed class AuthService : IAuthService
 
     private string GenerateJwtToken(User user, IReadOnlyCollection<string> roles)
     {
-        var jwtSecret = _configuration["JWT_SECRET"] ?? Environment.GetEnvironmentVariable("JWT_SECRET");
+        var jwtSecret = _configuration["JWT_SECRET"]
+            ?? Environment.GetEnvironmentVariable("JWT_SECRET")
+            ?? _configuration["Jwt:Key"];
         if (string.IsNullOrWhiteSpace(jwtSecret) || jwtSecret.Length < 32)
         {
             throw new InvalidOperationException(

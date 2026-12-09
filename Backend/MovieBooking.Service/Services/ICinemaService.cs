@@ -4,6 +4,7 @@ namespace MovieBooking.Service.Services;
 
 public interface ICinemaService
 {
+    Task<List<CityDto>> GetCitiesAsync();
     Task<List<CinemaDto>> GetCinemasAsync(string? city = null);
     Task<CinemaDto?> GetCinemaByIdAsync(Guid id);
     Task<List<SeatDto>> GetSeatsByAuditoriumIdAsync(Guid auditoriumId);
