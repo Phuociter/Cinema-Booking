@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using MovieBooking.Data;
 using MovieBooking.Data.Entities;
 using MovieBooking.Data.Repositories.Interfaces;
 using MovieBooking.Service.DTOs;
@@ -10,16 +8,16 @@ public class MovieService : IMovieService
 {
     private readonly IMovieRepository _movieRepository;
     private readonly IGenreRepository _genreRepository;
-    private readonly AppDbContext _dbContext;
+    private readonly IActorRepository _actorRepository;
 
     public MovieService(
         IMovieRepository movieRepository,
         IGenreRepository genreRepository,
-        AppDbContext dbContext)
+        IActorRepository actorRepository)
     {
         _movieRepository = movieRepository;
         _genreRepository = genreRepository;
-        _dbContext = dbContext;
+        _actorRepository = actorRepository;
     }
 
     public async Task<MovieListResponse> GetMoviesAsync(
@@ -350,18 +348,16 @@ public class MovieService : IMovieService
             if (actorRequest.ActorId is Guid requestedId &&
                 requestedId != Guid.Empty)
             {
-                actor = await _dbContext.Actors.FirstOrDefaultAsync(
-                    x => x.Id == requestedId,
+                actor = await _actorRepository.GetActorByIdForUpdateAsync(
+                    requestedId,
                     cancellationToken);
             }
 
             // Nếu chưa tìm được theo ID, tìm bằng tên không phân biệt hoa/thường.
             if (actor is null && !string.IsNullOrWhiteSpace(name))
             {
-                var normalizedName = name.ToLower();
-
-                actor = await _dbContext.Actors.FirstOrDefaultAsync(
-                    x => x.Name.ToLower() == normalizedName,
+                actor = await _actorRepository.GetActorByNameForUpdateAsync(
+                    name,
                     cancellationToken);
             }
 
@@ -381,7 +377,7 @@ public class MovieService : IMovieService
                         : actorRequest.ProfilePath.Trim()
                 };
 
-                _dbContext.Actors.Add(actor);
+                _actorRepository.TrackNewActor(actor);
             }
             else
             {
@@ -407,7 +403,7 @@ public class MovieService : IMovieService
             }
         }
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        await _actorRepository.SaveChangesAsync(cancellationToken);
 
         return resolved.Values.ToList();
     }

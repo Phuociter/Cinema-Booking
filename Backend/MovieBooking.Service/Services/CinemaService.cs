@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using MovieBooking.Data;
-using MovieBooking.Data.Constants;
 using MovieBooking.Data.Entities;
 using MovieBooking.Data.Repositories;
 using MovieBooking.Service.DTOs;
@@ -11,15 +8,24 @@ public class CinemaService : ICinemaService
 {
     private static readonly string[] HallTypes = { "2D", "3D", "IMAX", "GOLDCLASS" };
     private readonly ICinemaRepository _repo;
-    private readonly AppDbContext _context;
 
-    public CinemaService(ICinemaRepository repo, AppDbContext context)
+    public CinemaService(ICinemaRepository repo)
     {
         _repo = repo;
-        _context = context;
     }
 
     // ---------- READ ----------
+    public async Task<List<CityDto>> GetCitiesAsync()
+    {
+        var cities = await _repo.GetCitiesAsync();
+        return cities.Select(c => new CityDto
+        {
+            Id = c.Id,
+            Name = c.Name,
+            Code = c.Code
+        }).ToList();
+    }
+
     public async Task<List<CinemaDto>> GetCinemasAsync(string? city = null)
     {
         var dtos = (await _repo.GetCinemasAsync(city)).Select(ToDto).ToList();
@@ -71,11 +77,13 @@ public class CinemaService : ICinemaService
     public async Task<CinemaDto> CreateCinemaAsync(CinemaUpsertRequest r)
     {
         ValidateCinema(r);
+        var (cityId, cityName) = await ResolveCityAsync(r.CityId, r.City);
         var cinema = new Cinema
         {
             Id = Guid.NewGuid(),
             Name = r.Name.Trim(),
-            City = r.City?.Trim(),
+            CityId = cityId,
+            City = cityName,
             Address = r.Address?.Trim(),
             Hotline = r.Hotline?.Trim(),
             ImageUrl = r.ImageUrl?.Trim(),
@@ -91,13 +99,34 @@ public class CinemaService : ICinemaService
         var cinema = await _repo.GetCinemaByIdAsync(id, track: true);
         if (cinema == null) return null;
 
+        var (cityId, cityName) = await ResolveCityAsync(r.CityId, r.City);
         cinema.Name = r.Name.Trim();
-        cinema.City = r.City?.Trim();
+        cinema.CityId = cityId;
+        cinema.City = cityName;
         cinema.Address = r.Address?.Trim();
         cinema.Hotline = r.Hotline?.Trim();
         cinema.ImageUrl = r.ImageUrl?.Trim();
         await _repo.UpdateCinemaAsync(cinema);
         return ToDto(cinema);
+    }
+
+    private async Task<(Guid? CityId, string? CityName)> ResolveCityAsync(Guid? cityId, string? cityName)
+    {
+        if (cityId.HasValue && cityId.Value != Guid.Empty)
+        {
+            var city = await _repo.GetCityByIdAsync(cityId.Value)
+                ?? throw new InvalidOperationException("Tỉnh/thành phố không tồn tại.");
+            return (city.Id, city.Name);
+        }
+
+        if (!string.IsNullOrWhiteSpace(cityName))
+        {
+            var trimmed = cityName.Trim();
+            var matched = await _repo.GetCityByNameAsync(trimmed);
+            return (matched?.Id, matched?.Name ?? trimmed);
+        }
+
+        return (null, null);
     }
 
     public async Task<bool> DeleteCinemaAsync(Guid id)
@@ -169,7 +198,7 @@ public class CinemaService : ICinemaService
     public async Task<ServiceResult<int>> UpdateSeatLayoutAsync(
         Guid auditoriumId, UpdateSeatLayoutRequest request)
     {
-        var auditoriumExists = await _context.Auditoriums.AnyAsync(a => a.Id == auditoriumId);
+        var auditoriumExists = await _repo.AuditoriumExistsAsync(auditoriumId);
         if (!auditoriumExists)
             return ServiceResult<int>.Fail(404, "Không tìm thấy phòng chiếu");
 
@@ -180,15 +209,13 @@ public class CinemaService : ICinemaService
 
         var seatIds = changes.Select(x => x.SeatId).ToList();
 
-        var seats = await _context.Seats
-            .Where(s => s.AuditoriumId == auditoriumId && seatIds.Contains(s.Id))
-            .ToListAsync();
+        var seats = await _repo.GetSeatsForUpdateAsync(auditoriumId, seatIds);
 
         if (seats.Count != seatIds.Count)
             return ServiceResult<int>.Fail(400, "Có ghế không tồn tại hoặc không thuộc phòng chiếu này");
 
         var typeIds = changes.Select(x => x.SeatTypeId).Distinct().ToList();
-        var validTypeCount = await _context.SeatTypes.CountAsync(t => typeIds.Contains(t.Id));
+        var validTypeCount = await _repo.CountExistingSeatTypesAsync(typeIds);
         if (validTypeCount != typeIds.Count)
             return ServiceResult<int>.Fail(400, "Có loại ghế không hợp lệ");
 
@@ -198,7 +225,7 @@ public class CinemaService : ICinemaService
             seat.SeatTypeId = map[seat.Id];
         }
 
-        await _context.SaveChangesAsync();
+        await _repo.SaveChangesAsync();
 
         return ServiceResult<int>.Ok(seats.Count);
     }
@@ -208,36 +235,16 @@ public class CinemaService : ICinemaService
         var fromUtc = ToUtc(from);
         var toUtc = ToUtc(to);
 
-        var query = _context.ShowtimeSeats
-            .Where(ss => ss.Showtime.Status != ShowtimeStatus.Cancelled);
-
-        if (fromUtc.HasValue)
-            query = query.Where(ss => ss.Showtime.StartTime >= fromUtc.Value);
-        if (toUtc.HasValue)
-            query = query.Where(ss => ss.Showtime.StartTime < toUtc.Value);
-
-        var stats = await query
-            .GroupBy(ss => ss.Showtime.Auditorium.CinemaId)
-            .Select(g => new
-            {
-                CinemaId = g.Key,
-                Total = g.Count(),
-                Reserved = g.Count(x => x.Status == "reserved")
-            })
-            .ToListAsync();
-
+        var stats = await _repo.GetOccupancyStatsAsync(fromUtc, toUtc);
         var statMap = stats.ToDictionary(x => x.CinemaId);
 
-        var cinemas = await _context.Cinemas
-            .OrderBy(c => c.Name)
-            .Select(c => new { c.Id, c.Name, c.City })
-            .ToListAsync();
+        var cinemas = await _repo.GetCinemaSummariesAsync();
 
         return cinemas.Select(c =>
         {
             statMap.TryGetValue(c.Id, out var s);
-            var total = s?.Total ?? 0;
-            var reserved = s?.Reserved ?? 0;
+            var total = s?.TotalSeats ?? 0;
+            var reserved = s?.ReservedSeats ?? 0;
 
             return new OccupancyRateDto
             {
@@ -267,7 +274,7 @@ public class CinemaService : ICinemaService
     private static void ValidateCinema(CinemaUpsertRequest r)
     {
         if (string.IsNullOrWhiteSpace(r.Name)) throw new InvalidOperationException("Tên rạp không được để trống.");
-        if (string.IsNullOrWhiteSpace(r.City)) throw new InvalidOperationException("Vui lòng nhập tỉnh/thành.");
+        if (!r.CityId.HasValue && string.IsNullOrWhiteSpace(r.City)) throw new InvalidOperationException("Vui lòng nhập tỉnh/thành.");
         if (string.IsNullOrWhiteSpace(r.Address)) throw new InvalidOperationException("Vui lòng nhập địa chỉ.");
         if (!string.IsNullOrWhiteSpace(r.Hotline) && !System.Text.RegularExpressions.Regex.IsMatch(r.Hotline.Trim(), @"^[0-9+\-\s().]{6,20}$"))
             throw new InvalidOperationException("Hotline không hợp lệ.");
@@ -287,7 +294,8 @@ public class CinemaService : ICinemaService
         Id = c.Id,
         Name = c.Name,
         Address = c.Address,
-        City = c.City,
+        City = c.CityEntity?.Name ?? c.City,
+        CityId = c.CityId,
         Hotline = c.Hotline,
         ImageUrl = c.ImageUrl,
         Auditoriums = c.Auditoriums.OrderBy(a => a.Name).Select(ToDto).ToList()

@@ -2,12 +2,20 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MovieBooking.Service.DTOs;
 
+public class CityDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Code { get; set; }
+}
+
 public class CinemaDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Address { get; set; }
     public string? City { get; set; }
+    public Guid? CityId { get; set; }
     public string? Hotline { get; set; }
     public string? ImageUrl { get; set; }
     public int ActiveMovieCountThisMonth { get; set; }
@@ -31,6 +39,7 @@ public class CinemaUpsertRequest
 {
     public string Name { get; set; } = string.Empty;
     public string? City { get; set; }
+    public Guid? CityId { get; set; }
     public string? Address { get; set; }
     public string? Hotline { get; set; }
     public string? ImageUrl { get; set; }

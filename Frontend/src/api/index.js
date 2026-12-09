@@ -9,3 +9,4 @@ export { default as usePayments } from './usePayments';
 export { default as useAdminDashboard } from './useAdminDashboard';
 
 export { default as useActors } from './useActors';
+export { default as useFavorites } from './useFavorites';

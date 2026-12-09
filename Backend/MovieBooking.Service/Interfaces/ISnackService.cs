@@ -4,6 +4,9 @@ namespace MovieBooking.Service.Interfaces;
 
 public interface ISnackService
 {
+    // --- Danh mục Bắp nước ---
+    Task<IEnumerable<SnackCategoryDto>> GetAllSnackCategoriesAsync();
+
     // --- Quản lý Danh mục Bắp nước Master ---
     Task<IEnumerable<SnackDto>> GetAllSnacksAsync();
     Task<SnackDto> CreateSnackAsync(SnackDto snackDto);

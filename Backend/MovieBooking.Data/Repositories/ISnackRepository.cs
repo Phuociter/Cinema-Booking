@@ -7,6 +7,10 @@ namespace MovieBooking.Data.Repositories
 {
     public interface ISnackRepository
     {
+        // Nhóm Danh mục Bắp nước
+        Task<IEnumerable<SnackCategory>> GetAllSnackCategoriesAsync();
+        Task<bool> SnackCategoryExistsAsync(Guid id);
+
         // Nhóm Master Snacks
         Task<IEnumerable<Snack>> GetAllActiveSnacksAsync();
         Task<Snack?> GetActiveSnackByIdAsync(Guid id);

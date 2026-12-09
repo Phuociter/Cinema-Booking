@@ -177,6 +177,10 @@ namespace MovieBooking.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("city");
 
+                    b.Property<Guid?>("CityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("city_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -199,6 +203,8 @@ namespace MovieBooking.Data.Migrations
                         .HasColumnName("name");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CityId");
 
                     b.ToTable("cinemas");
                 });
@@ -238,6 +244,41 @@ namespace MovieBooking.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("cinemasnacks", (string)null);
+                });
+
+            modelBuilder.Entity("MovieBooking.Data.Entities.City", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("cities", (string)null);
                 });
 
             modelBuilder.Entity("MovieBooking.Data.Entities.Director", b =>
@@ -628,6 +669,10 @@ namespace MovieBooking.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -647,7 +692,46 @@ namespace MovieBooking.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.ToTable("snacks");
+                });
+
+            modelBuilder.Entity("MovieBooking.Data.Entities.SnackCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("display_order");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeletedAt");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("snack_categories", (string)null);
                 });
 
             modelBuilder.Entity("MovieBooking.Data.Entities.Ticket", b =>
@@ -745,6 +829,29 @@ namespace MovieBooking.Data.Migrations
                     b.ToTable("users");
                 });
 
+            modelBuilder.Entity("MovieBooking.Data.Entities.UserFavorite", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("MovieId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("movie_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("UserId", "MovieId");
+
+                    b.HasIndex("MovieId");
+
+                    b.ToTable("user_favorites", (string)null);
+                });
+
             modelBuilder.Entity("MovieBooking.Data.Entities.UserRole", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -801,6 +908,16 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("Booking");
 
                     b.Navigation("CinemaSnack");
+                });
+
+            modelBuilder.Entity("MovieBooking.Data.Entities.Cinema", b =>
+                {
+                    b.HasOne("MovieBooking.Data.Entities.City", "CityEntity")
+                        .WithMany("Cinemas")
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CityEntity");
                 });
 
             modelBuilder.Entity("MovieBooking.Data.Entities.CinemaSnack", b =>
@@ -947,6 +1064,16 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("Showtime");
                 });
 
+            modelBuilder.Entity("MovieBooking.Data.Entities.Snack", b =>
+                {
+                    b.HasOne("MovieBooking.Data.Entities.SnackCategory", "Category")
+                        .WithMany("Snacks")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("MovieBooking.Data.Entities.Ticket", b =>
                 {
                     b.HasOne("MovieBooking.Data.Entities.Booking", "Booking")
@@ -964,6 +1091,25 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("Booking");
 
                     b.Navigation("ShowtimeSeat");
+                });
+
+            modelBuilder.Entity("MovieBooking.Data.Entities.UserFavorite", b =>
+                {
+                    b.HasOne("MovieBooking.Data.Entities.Movie", "Movie")
+                        .WithMany("UserFavorites")
+                        .HasForeignKey("MovieId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MovieBooking.Data.Entities.User", "User")
+                        .WithMany("UserFavorites")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Movie");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MovieBooking.Data.Entities.UserRole", b =>
@@ -1018,6 +1164,11 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("BookingSnacks");
                 });
 
+            modelBuilder.Entity("MovieBooking.Data.Entities.City", b =>
+                {
+                    b.Navigation("Cinemas");
+                });
+
             modelBuilder.Entity("MovieBooking.Data.Entities.Director", b =>
                 {
                     b.Navigation("MovieDirectors");
@@ -1037,6 +1188,8 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("MovieGenres");
 
                     b.Navigation("Showtimes");
+
+                    b.Navigation("UserFavorites");
                 });
 
             modelBuilder.Entity("MovieBooking.Data.Entities.Role", b =>
@@ -1069,9 +1222,16 @@ namespace MovieBooking.Data.Migrations
                     b.Navigation("CinemaSnacks");
                 });
 
+            modelBuilder.Entity("MovieBooking.Data.Entities.SnackCategory", b =>
+                {
+                    b.Navigation("Snacks");
+                });
+
             modelBuilder.Entity("MovieBooking.Data.Entities.User", b =>
                 {
                     b.Navigation("Bookings");
+
+                    b.Navigation("UserFavorites");
 
                     b.Navigation("UserRoles");
                 });

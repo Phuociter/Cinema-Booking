@@ -12,7 +12,7 @@ import { useCinemas } from '../../api/useCinemas';
 import { DEFAULT_PAGE_SIZE } from '../../components/admin/showtimes/constants';
 
 const HALL_TYPES = ['2D', '3D', 'IMAX', 'GOLDCLASS'];
-const EMPTY_CINEMA = { name: '', city: '', address: '', hotline: '', imageUrl: '' };
+const EMPTY_CINEMA = { name: '', city: '', cityId: '', address: '', hotline: '', imageUrl: '' };
 const EMPTY_HALL = { id: null, name: '', hallType: '2D', totalRows: '8', totalColumns: '12' };
 
 const inputCls =
@@ -39,6 +39,7 @@ const Field = ({ label, children }) => (
 
 export default function AdminCinemas() {
   const [cinemas, setCinemas] = useState([]);
+  const [cityList, setCityList] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -63,8 +64,12 @@ export default function AdminCinemas() {
     setIsLoading(true);
     setError('');
     try {
-      const res = await useCinemas.getCinemas();
+      const [res, citiesRes] = await Promise.all([
+        useCinemas.getCinemas(),
+        useCinemas.getCities().catch(() => [])
+      ]);
       setCinemas(Array.isArray(res) ? res : res?.items ?? []);
+      setCityList(Array.isArray(citiesRes) ? citiesRes : []);
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách rạp.');
     } finally {
@@ -77,13 +82,14 @@ export default function AdminCinemas() {
   }, [fetchCinemas]);
 
   // ----- Bộ lọc cascade: Tỉnh/Thành -> Cụm rạp -> Phòng chiếu -----
-  const cityOptions = useMemo(
-    () =>
-      [...new Set(cinemas.map((c) => c.city?.trim()).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, 'vi'))
-        .map((city) => ({ value: city, label: city })),
-    [cinemas]
-  );
+  const cityOptions = useMemo(() => {
+    const names = cityList.length > 0
+      ? cityList.map((c) => c.name?.trim()).filter(Boolean)
+      : cinemas.map((c) => c.city?.trim()).filter(Boolean);
+    return [...new Set(names)]
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .map((city) => ({ value: city, label: city }));
+  }, [cityList, cinemas]);
 
   const cinemaOptions = useMemo(
     () =>
@@ -133,6 +139,7 @@ export default function AdminCinemas() {
         ? {
             name: cinema.name ?? '',
             city: cinema.city ?? '',
+            cityId: cinema.cityId ?? '',
             address: cinema.address ?? '',
             hotline: cinema.hotline ?? '',
             imageUrl: cinema.imageUrl ?? '',
@@ -144,16 +151,25 @@ export default function AdminCinemas() {
 
   const saveCinema = async () => {
     if (!cinemaForm.name.trim()) return toast.error('Vui lòng nhập tên rạp.');
-    if (!cinemaForm.city.trim()) return toast.error('Vui lòng nhập tỉnh/thành.');
+    if (!cinemaForm.cityId && !cinemaForm.city.trim()) return toast.error('Vui lòng chọn tỉnh/thành.');
     if (!cinemaForm.address.trim()) return toast.error('Vui lòng nhập địa chỉ chi tiết.');
+
+    const payload = {
+      name: cinemaForm.name.trim(),
+      city: cinemaForm.city.trim() || null,
+      cityId: cinemaForm.cityId || null,
+      address: cinemaForm.address.trim(),
+      hotline: cinemaForm.hotline?.trim() || null,
+      imageUrl: cinemaForm.imageUrl?.trim() || null,
+    };
 
     setIsSaving(true);
     try {
       if (cinemaModal.id) {
-        await useCinemas.updateCinema(cinemaModal.id, cinemaForm);
+        await useCinemas.updateCinema(cinemaModal.id, payload);
         toast.success('Đã cập nhật cụm rạp.');
       } else {
-        await useCinemas.createCinema(cinemaForm);
+        await useCinemas.createCinema(payload);
         toast.success('Đã thêm cụm rạp mới.');
       }
       setCinemaModal({ open: false, id: null });
@@ -411,10 +427,34 @@ export default function AdminCinemas() {
             <input className={inputCls} value={cinemaForm.name} onChange={(e) => setCinemaForm({ ...cinemaForm, name: e.target.value })} />
           </Field>
           <Field label="Tỉnh/thành *">
-            <input className={inputCls} list="city-suggestions" value={cinemaForm.city} onChange={(e) => setCinemaForm({ ...cinemaForm, city: e.target.value })} />
-            <datalist id="city-suggestions">
-              {cityOptions.map((o) => <option key={o.value} value={o.value} />)}
-            </datalist>
+            {cityList.length > 0 ? (
+              <select
+                className={inputCls}
+                value={cinemaForm.cityId || ''}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  const matched = cityList.find((c) => c.id === selectedId);
+                  setCinemaForm({
+                    ...cinemaForm,
+                    cityId: selectedId,
+                    city: matched?.name ?? '',
+                  });
+                }}
+              >
+                <option value="">-- Chọn tỉnh/thành phố --</option>
+                {cityList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className={inputCls}
+                value={cinemaForm.city}
+                onChange={(e) => setCinemaForm({ ...cinemaForm, city: e.target.value, cityId: '' })}
+              />
+            )}
           </Field>
           <Field label="Địa chỉ chi tiết *">
             <input className={inputCls} value={cinemaForm.address} onChange={(e) => setCinemaForm({ ...cinemaForm, address: e.target.value })} />

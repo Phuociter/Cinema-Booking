@@ -3,48 +3,36 @@ import { Trash2, Heart } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import timeFormat from '../lib/timeFormat';
 import { resolvePoster, handleImageError } from '../utils/imageHelper';
-
-const FAVORITES_KEY = 'cinema_favorites';
-const FAVORITES_EVENT = 'cinema-favorites-updated';
+import { useFavorites, FAVORITES_EVENT } from '../api/useFavorites';
+import { useAuth } from '../auth/AuthContext';
+import toast from 'react-hot-toast';
 
 const getMovieId = (movie) => movie?.id ?? movie?._id;
 
-const readFavorites = () => {
-    try {
-        const stored = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
-        return Array.isArray(stored) ? stored : [];
-    } catch {
-        return [];
-    }
-};
-
 const MovieCard = ({ movie, viewMode = 'grid', onRemove }) => {
     const navigate = useNavigate();
+    const { user, isAuthenticated, openLoginModal } = useAuth();
     const movieId = getMovieId(movie);
-    const [isFavorite, setIsFavorite] = useState(() =>
-        readFavorites().some((item) =>
-            String(getMovieId(item)) === String(movieId)
-        )
-    );
+    const [isFavorite, setIsFavorite] = useState(() => useFavorites.isFavorite(movieId));
 
     useEffect(() => {
+        if (isAuthenticated && user?.id) {
+            void useFavorites.ensureLoaded(user.id);
+        } else {
+            setIsFavorite(false);
+        }
+
         const syncFavorite = () => {
-            setIsFavorite(
-                readFavorites().some((item) =>
-                    String(getMovieId(item)) === String(movieId)
-                )
-            );
+            setIsFavorite(isAuthenticated && useFavorites.isFavorite(movieId));
         };
 
         syncFavorite();
         window.addEventListener(FAVORITES_EVENT, syncFavorite);
-        window.addEventListener('storage', syncFavorite);
 
         return () => {
             window.removeEventListener(FAVORITES_EVENT, syncFavorite);
-            window.removeEventListener('storage', syncFavorite);
         };
-    }, [movieId]);
+    }, [movieId, isAuthenticated, user?.id]);
 
     const handleCardClick = () => {
         if (movieId) {
@@ -53,28 +41,29 @@ const MovieCard = ({ movie, viewMode = 'grid', onRemove }) => {
         }
     };
 
-    const toggleFavorite = (event) => {
+    const toggleFavorite = async (event) => {
         event.stopPropagation();
 
         if (movieId == null) return;
 
-        const favorites = readFavorites();
-        const alreadyFavorite = favorites.some(
-            (item) => String(getMovieId(item)) === String(movieId)
-        );
+        if (!isAuthenticated) {
+            toast('Vui lòng đăng nhập để lưu phim yêu thích!', { icon: '🔒' });
+            openLoginModal();
+            return;
+        }
 
-        const updated = alreadyFavorite
-            ? favorites.filter(
-                (item) => String(getMovieId(item)) !== String(movieId)
-            )
-            : [...favorites, movie];
-
+        const alreadyFavorite = useFavorites.isFavorite(movieId);
         try {
-            localStorage.setItem(FAVORITES_KEY, JSON.stringify(updated));
-            setIsFavorite(!alreadyFavorite);
-            window.dispatchEvent(new Event(FAVORITES_EVENT));
+            if (alreadyFavorite) {
+                await useFavorites.removeFavorite(movieId);
+                setIsFavorite(false);
+            } else {
+                await useFavorites.addFavorite(movie);
+                setIsFavorite(true);
+            }
         } catch (error) {
             console.error('Không thể cập nhật danh sách yêu thích:', error);
+            toast.error(error?.message || 'Không thể cập nhật danh sách yêu thích.');
         }
     };
 

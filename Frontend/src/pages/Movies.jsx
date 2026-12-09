@@ -17,7 +17,7 @@ import {
     ChevronRight
 } from 'lucide-react';
 import BlurCircle from '../components/BlurCircle';
-import { useMovies } from '../api';
+import { useMovies, useCinemas } from '../api';
 
 const mapMovie = (movie) => ({
     ...movie,
@@ -43,6 +43,7 @@ const Movies = () => {
 
     const [movies, setMovies] = useState([]);
     const [genres, setGenres] = useState([]);
+    const [cityList, setCityList] = useState([]);
     const [cinemas, setCinemas] = useState([]);
     const [cinemasLoaded, setCinemasLoaded] = useState(false);
 
@@ -95,7 +96,10 @@ const Movies = () => {
 
         const loadCinemas = async () => {
             try {
-                const response = await useMovies.getCinemas();
+                const [response, citiesResponse] = await Promise.all([
+                    useMovies.getCinemas(),
+                    useCinemas.getCities().catch(() => [])
+                ]);
 
                 if (cancelled) return;
 
@@ -110,6 +114,7 @@ const Movies = () => {
                                 : [];
 
                 setCinemas(list);
+                setCityList(Array.isArray(citiesResponse) ? citiesResponse : []);
             } catch (error) {
                 if (!cancelled) {
                     console.error('Lỗi khi tải danh sách rạp:', error);
@@ -170,9 +175,10 @@ const Movies = () => {
 
     const cities = [
         ...new Set(
-            cinemas
-                .map((cinema) => cinema.city?.trim())
-                .filter(Boolean)
+            (cityList.length > 0
+                ? cityList.map((item) => item.name?.trim())
+                : cinemas.map((cinema) => cinema.city?.trim())
+            ).filter(Boolean)
         )
     ].sort((a, b) => a.localeCompare(b, 'vi'));
 

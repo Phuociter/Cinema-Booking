@@ -4,9 +4,16 @@ namespace MovieBooking.Data.Repositories;
 
 // Một dòng = 1 phim (khác nhau) có suất chiếu trong tháng tại 1 phòng
 public record AuditoriumMovieRow(Guid AuditoriumId, Guid CinemaId, Guid MovieId);
+public record CinemaOccupancyRow(Guid CinemaId, int TotalSeats, int ReservedSeats);
+public record CinemaSummaryRow(Guid Id, string Name, string? City);
 
 public interface ICinemaRepository
 {
+    // City
+    Task<List<City>> GetCitiesAsync();
+    Task<City?> GetCityByIdAsync(Guid id);
+    Task<City?> GetCityByNameAsync(string name);
+
     // Cinema
     Task<List<Cinema>> GetCinemasAsync(string? city = null);
     Task<Cinema?> GetCinemaByIdAsync(Guid id, bool track = false);
@@ -33,4 +40,12 @@ public interface ICinemaRepository
     // Thống kê phim trong tháng
     Task<int> GetActiveMoviesCountByCinemaAsync(Guid cinemaId, int month, int year);
     Task<List<AuditoriumMovieRow>> GetActiveMovieRowsAsync(int month, int year); // 1 truy vấn cho cả danh sách
+
+    // Sơ đồ ghế & tỷ lệ lấp đầy
+    Task<bool> AuditoriumExistsAsync(Guid auditoriumId);
+    Task<List<Seat>> GetSeatsForUpdateAsync(Guid auditoriumId, IReadOnlyCollection<Guid> seatIds);
+    Task<int> CountExistingSeatTypesAsync(IReadOnlyCollection<Guid> seatTypeIds);
+    Task SaveChangesAsync();
+    Task<List<CinemaOccupancyRow>> GetOccupancyStatsAsync(DateTime? fromUtc, DateTime? toUtc);
+    Task<List<CinemaSummaryRow>> GetCinemaSummariesAsync();
 }

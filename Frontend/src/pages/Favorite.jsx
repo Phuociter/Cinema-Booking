@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MovieCard from '../components/MovieCard';
 import {
@@ -6,9 +6,9 @@ import {
     SlidersHorizontal, Heart
 } from 'lucide-react';
 import BlurCircle from '../components/BlurCircle';
-
-const FAVORITES_KEY = 'cinema_favorites';
-const FAVORITES_EVENT = 'cinema-favorites-updated';
+import { useFavorites, FAVORITES_EVENT } from '../api/useFavorites';
+import { useAuth } from '../auth/AuthContext';
+import toast from 'react-hot-toast';
 
 const getMovieId = (movie) => movie?.id ?? movie?._id;
 
@@ -34,6 +34,7 @@ const getReleaseDate = (movie) =>
 
 const Favorites = () => {
     const navigate = useNavigate();
+    const { user, isAuthenticated } = useAuth();
     const [favorites, setFavorites] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
@@ -42,27 +43,37 @@ const Favorites = () => {
     const [viewMode, setViewMode] = useState('grid');
 
     useEffect(() => {
-        const loadFavorites = () => {
+        let active = true;
+
+        const loadFavorites = async () => {
+            if (!isAuthenticated || !user?.id) {
+                setFavorites([]);
+                setLoading(false);
+                return;
+            }
             try {
-                const stored = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
-                setFavorites(Array.isArray(stored) ? stored : []);
+                const list = await useFavorites.getFavorites(user.id);
+                if (active) setFavorites(Array.isArray(list) ? list : []);
             } catch (error) {
                 console.error('Không thể đọc danh sách yêu thích:', error);
-                setFavorites([]);
+                if (active) setFavorites([]);
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
 
-        loadFavorites();
-        window.addEventListener(FAVORITES_EVENT, loadFavorites);
-        window.addEventListener('storage', loadFavorites);
+        const syncFromCache = () => {
+            if (active) setFavorites([...useFavorites.getCached()]);
+        };
+
+        void loadFavorites();
+        window.addEventListener(FAVORITES_EVENT, syncFromCache);
 
         return () => {
-            window.removeEventListener(FAVORITES_EVENT, loadFavorites);
-            window.removeEventListener('storage', loadFavorites);
+            active = false;
+            window.removeEventListener(FAVORITES_EVENT, syncFromCache);
         };
-    }, []);
+    }, [isAuthenticated, user?.id]);
 
     const genres = useMemo(() => {
         const allGenres = favorites.flatMap(getGenres);
@@ -98,17 +109,14 @@ const Favorites = () => {
         return result;
     }, [favorites, searchQuery, selectedGenre, sortBy]);
 
-    const handleRemoveFavorite = (movieId) => {
-        const updated = favorites.filter(
-            (movie) => String(getMovieId(movie)) !== String(movieId)
-        );
-
+    const handleRemoveFavorite = async (movieId) => {
         try {
-            localStorage.setItem(FAVORITES_KEY, JSON.stringify(updated));
-            setFavorites(updated);
-            window.dispatchEvent(new Event(FAVORITES_EVENT));
+            await useFavorites.removeFavorite(movieId);
+            setFavorites([...useFavorites.getCached()]);
+            toast.success('Đã bỏ phim khỏi danh sách yêu thích.');
         } catch (error) {
             console.error('Không thể cập nhật danh sách yêu thích:', error);
+            toast.error(error?.message || 'Không thể xóa khỏi danh sách yêu thích.');
         }
     };
 

@@ -22,6 +22,15 @@ namespace MovieBooking.Service.Services
         }
 
         // ==========================================
+        // 0. DANH MỤC BẮP NƯỚC (SNACK CATEGORIES)
+        // ==========================================
+        public async Task<IEnumerable<SnackCategoryDto>> GetAllSnackCategoriesAsync()
+        {
+            var categories = await _snackRepository.GetAllSnackCategoriesAsync();
+            return _mapper.Map<IEnumerable<SnackCategoryDto>>(categories);
+        }
+
+        // ==========================================
         // 1. QUẢN LÝ DANH MỤC MASTER (CHO TẤT CẢ RẠP)
         // ==========================================
         public async Task<IEnumerable<SnackDto>> GetAllSnacksAsync()
@@ -32,10 +41,16 @@ namespace MovieBooking.Service.Services
 
         public async Task<SnackDto> CreateSnackAsync(SnackDto snackDto)
         {
+            if (snackDto.CategoryId.HasValue && !await _snackRepository.SnackCategoryExistsAsync(snackDto.CategoryId.Value))
+            {
+                throw new ArgumentException("Danh mục bắp nước không tồn tại.");
+            }
+
             var snack = new Snack
             {
                 Id = Guid.NewGuid(),
                 Name = snackDto.Name ?? string.Empty,
+                CategoryId = snackDto.CategoryId,
                 ImageUrl = snackDto.ImageUrl,
                 Description = snackDto.Description
             };
@@ -49,7 +64,13 @@ namespace MovieBooking.Service.Services
             var snack = await _snackRepository.GetActiveSnackByIdAsync(id);
             if (snack == null) return false;
 
+            if (snackDto.CategoryId.HasValue && !await _snackRepository.SnackCategoryExistsAsync(snackDto.CategoryId.Value))
+            {
+                throw new ArgumentException("Danh mục bắp nước không tồn tại.");
+            }
+
             snack.Name = snackDto.Name ?? snack.Name;
+            snack.CategoryId = snackDto.CategoryId ?? snack.CategoryId;
             snack.ImageUrl = snackDto.ImageUrl;
             snack.Description = snackDto.Description;
 

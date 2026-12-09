@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MovieBooking.Data.Constants;
 using MovieBooking.Data.Entities;
 
 namespace MovieBooking.Data.Repositories;
@@ -9,10 +10,27 @@ public class CinemaRepository : ICinemaRepository
 
     public CinemaRepository(AppDbContext context) => _context = context;
 
+    // ---------- City ----------
+    public Task<List<City>> GetCitiesAsync() =>
+        _context.Cities.AsNoTracking().OrderBy(c => c.Name).ToListAsync();
+
+    public Task<City?> GetCityByIdAsync(Guid id) =>
+        _context.Cities.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+
+    public Task<City?> GetCityByNameAsync(string name)
+    {
+        var normalized = name.Trim().ToLower();
+        return _context.Cities.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Name.ToLower() == normalized);
+    }
+
     // ---------- Cinema ----------
     public async Task<List<Cinema>> GetCinemasAsync(string? city = null)
     {
-        var query = _context.Cinemas.AsNoTracking().Include(c => c.Auditoriums).AsQueryable();
+        var query = _context.Cinemas.AsNoTracking()
+            .Include(c => c.CityEntity)
+            .Include(c => c.Auditoriums)
+            .AsQueryable();
         if (!string.IsNullOrWhiteSpace(city))
             query = query.Where(c => c.City == city);
         return await query.OrderBy(c => c.Name).ToListAsync();
@@ -20,7 +38,10 @@ public class CinemaRepository : ICinemaRepository
 
     public async Task<Cinema?> GetCinemaByIdAsync(Guid id, bool track = false)
     {
-        var query = _context.Cinemas.Include(c => c.Auditoriums).AsQueryable();
+        var query = _context.Cinemas
+            .Include(c => c.CityEntity)
+            .Include(c => c.Auditoriums)
+            .AsQueryable();
         if (!track) query = query.AsNoTracking();
         return await query.FirstOrDefaultAsync(c => c.Id == id);
     }
@@ -123,4 +144,46 @@ public class CinemaRepository : ICinemaRepository
             .Distinct()
             .ToListAsync();
     }
+
+    // ---------- Sơ đồ ghế & tỷ lệ lấp đầy ----------
+    public Task<bool> AuditoriumExistsAsync(Guid auditoriumId) =>
+        _context.Auditoriums.AnyAsync(a => a.Id == auditoriumId);
+
+    public Task<List<Seat>> GetSeatsForUpdateAsync(Guid auditoriumId, IReadOnlyCollection<Guid> seatIds) =>
+        _context.Seats
+            .Where(s => s.AuditoriumId == auditoriumId && seatIds.Contains(s.Id))
+            .ToListAsync();
+
+    public Task<int> CountExistingSeatTypesAsync(IReadOnlyCollection<Guid> seatTypeIds) =>
+        _context.SeatTypes.CountAsync(t => seatTypeIds.Contains(t.Id));
+
+    public Task SaveChangesAsync() =>
+        _context.SaveChangesAsync();
+
+    public Task<List<CinemaOccupancyRow>> GetOccupancyStatsAsync(DateTime? fromUtc, DateTime? toUtc)
+    {
+        var query = _context.ShowtimeSeats
+            .AsNoTracking()
+            .Where(ss => ss.Showtime.Status != ShowtimeStatus.Cancelled);
+
+        if (fromUtc.HasValue)
+            query = query.Where(ss => ss.Showtime.StartTime >= fromUtc.Value);
+        if (toUtc.HasValue)
+            query = query.Where(ss => ss.Showtime.StartTime < toUtc.Value);
+
+        return query
+            .GroupBy(ss => ss.Showtime.Auditorium.CinemaId)
+            .Select(g => new CinemaOccupancyRow(
+                g.Key,
+                g.Count(),
+                g.Count(x => x.Status == "reserved")))
+            .ToListAsync();
+    }
+
+    public Task<List<CinemaSummaryRow>> GetCinemaSummariesAsync() =>
+        _context.Cinemas
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .Select(c => new CinemaSummaryRow(c.Id, c.Name, c.City))
+            .ToListAsync();
 }
