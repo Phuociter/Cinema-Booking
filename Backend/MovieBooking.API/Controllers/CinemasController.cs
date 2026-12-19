@@ -64,6 +64,14 @@ public class CinemasController : ControllerBase
         return Ok(seats);
     }
 
+    // GET /api/seat-types
+    [HttpGet("seat-types")]
+    public async Task<IActionResult> GetSeatTypes()
+    {
+        var types = await _cinemaService.GetSeatTypesAsync();
+        return Ok(types);
+    }
+
     // ============================================================
     // ADMIN: CRUD CỤM RẠP & PHÒNG CHIẾU
     // ============================================================

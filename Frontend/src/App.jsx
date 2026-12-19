@@ -7,7 +7,6 @@ import { Toaster } from 'react-hot-toast';
 import Home from './pages/Home';
 import Movies from './pages/Movies';
 import MovieDetail from './pages/MovieDetail';
-import SeatLayout from './pages/SeatLayout';
 import BookingPage from './pages/BookingPage';
 import Theaters from './pages/Theaters';
 import Releases from './pages/Releases';
@@ -132,9 +131,7 @@ const App = () => {
       <Toaster />
       <Routes>
         {/* Admin Portal Routes (Bảo vệ bởi AdminRoute) */}
-    {/* <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>*/}
-    
-         <Route path="/admin" element={<AdminLayout />}>
+        <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="movies" element={<AdminMovies />} />
@@ -154,7 +151,6 @@ const App = () => {
           <Route path='/cinemas' element={<Theaters />} />
           <Route path='/theaters' element={<Theaters />} />
           <Route path='/booking/:showtimeId' element={<ProtectedRoute><BookingPage /></ProtectedRoute>} />
-          <Route path='/movies/book/:movieId/:showId' element={<ProtectedRoute><SeatLayout /></ProtectedRoute>} />
           <Route path='/releases' element={<Releases />} />
           <Route path='/favorites' element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
           <Route path='/my-booking' element={<ProtectedRoute><MyBooking /></ProtectedRoute>} />

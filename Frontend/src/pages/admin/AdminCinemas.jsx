@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2, DoorOpen, RefreshCw, Search, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, DoorOpen, RefreshCw, Search, X, LayoutGrid } from 'lucide-react';
 import PageHeader from '../../components/admin/ui/PageHeader';
 import TableContainer from '../../components/admin/ui/TableContainer';
 import Pagination from '../../components/admin/ui/Pagination';
 import SearchableSelect from '../../components/admin/ui/SearchableSelect';
 import AdminModal from '../../components/admin/ui/AdminModal';
 import EmptyState from '../../components/admin/ui/EmptyState';
+import ImageUploadField from '../../components/admin/ui/ImageUploadField';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import SeatLayoutModal from '../../components/admin/cinemas/SeatLayoutModal';
 import { useCinemas } from '../../api/useCinemas';
 import { DEFAULT_PAGE_SIZE } from '../../components/admin/showtimes/constants';
 
@@ -55,6 +57,7 @@ export default function AdminCinemas() {
   // Modal phòng chiếu
   const [hallCinemaId, setHallCinemaId] = useState(null);
   const [hallForm, setHallForm] = useState(EMPTY_HALL);
+  const [seatLayoutHall, setSeatLayoutHall] = useState(null);
 
   // Xóa
   const [deleteTarget, setDeleteTarget] = useState(null); // { type: 'cinema' | 'hall', item }
@@ -463,7 +466,14 @@ export default function AdminCinemas() {
             <input className={inputCls} value={cinemaForm.hotline} onChange={(e) => setCinemaForm({ ...cinemaForm, hotline: e.target.value })} />
           </Field>
           <Field label="Ảnh đại diện (Image URL)">
-            <input className={inputCls} value={cinemaForm.imageUrl} onChange={(e) => setCinemaForm({ ...cinemaForm, imageUrl: e.target.value })} />
+            <ImageUploadField
+              value={cinemaForm.imageUrl}
+              onChange={(url) => setCinemaForm({ ...cinemaForm, imageUrl: url })}
+              folder="cinemas"
+              type="text"
+              placeholder="https://... hoặc bấm Tải ảnh"
+              inputClassName={inputCls}
+            />
           </Field>
         </div>
       </AdminModal>
@@ -497,6 +507,14 @@ export default function AdminCinemas() {
                       <td className="px-3 py-2 text-center"><MovieBadge count={a.activeMovieCountThisMonth} /></td>
                       <td className="px-3 py-2">
                         <div className="flex justify-end gap-0.5">
+                          <button
+                            type="button"
+                            className={iconBtn}
+                            title="Sơ đồ loại ghế"
+                            onClick={() => setSeatLayoutHall(a)}
+                          >
+                            <LayoutGrid className="h-4 w-4" />
+                          </button>
                           <button type="button" className={iconBtn} title="Sửa" onClick={() => editHall(a)}>
                             <Pencil className="h-4 w-4" />
                           </button>
@@ -546,6 +564,12 @@ export default function AdminCinemas() {
           </div>
         )}
       </AdminModal>
+
+      <SeatLayoutModal
+        auditorium={seatLayoutHall}
+        cinemaName={hallCinema?.name}
+        onClose={() => setSeatLayoutHall(null)}
+      />
 
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}

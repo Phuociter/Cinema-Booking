@@ -218,12 +218,12 @@ const HeroSection = () => {
         </div>
 
         {/* Thông tin cụm rạp */}
-        <div className="mt-8 p-3.5 bg-slate-900/70 border border-white/10 rounded-2xl backdrop-blur max-w-xl flex items-center justify-between text-xs text-slate-300">
+        {/* <div className="mt-8 p-3.5 bg-slate-900/70 border border-white/10 rounded-2xl backdrop-blur max-w-xl flex items-center justify-between text-xs text-slate-300">
           <span className="text-slate-400">Đang chiếu tại tất cả cụm rạp trên toàn quốc</span>
           <span className="text-red-400 font-semibold cursor-pointer hover:underline" onClick={() => navigate('/cinemas')}>
             Xem danh sách rạp →
           </span>
-        </div>
+        </div> */}
       </div>
 
       {/* Điều hướng chuyển phim nổi bật nếu có nhiều phim */}

@@ -29,6 +29,31 @@ export const useSnacks = {
             console.error(`Lỗi khi lấy menu bắp nước cho rạp ${cinemaId}:`, error);
             return [];
         }
+    },
+
+    getAdminCinemaSnacks: async (cinemaId) => {
+        const response = await axiosInstance.get(`/cinemas/${cinemaId}/snacks?onlyAvailable=false`);
+        return Array.isArray(response) ? response : response?.data || [];
+    },
+
+    createSnack: async (payload) => {
+        const response = await axiosInstance.post('/snacks', payload);
+        return response?.data || response;
+    },
+
+    updateSnack: async (snackId, payload) => {
+        const response = await axiosInstance.put(`/snacks/${snackId}`, payload);
+        return response?.data || response;
+    },
+
+    addSnackToCinema: async (cinemaId, payload) => {
+        const response = await axiosInstance.post(`/cinemas/${cinemaId}/snacks`, payload);
+        return response?.data || response;
+    },
+
+    updateCinemaSnack: async (cinemaId, snackId, payload) => {
+        const response = await axiosInstance.put(`/cinemas/${cinemaId}/snacks/${snackId}`, payload);
+        return response?.data || response;
     }
 };
 

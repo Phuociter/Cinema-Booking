@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { AlertTriangle, Info, CheckCircle2, X } from 'lucide-react';
 
 /**
- * ConfirmModal: Component modal hộp thoại xác nhận hiện đại, chuẩn phong cách Dark Mode của QuickShow
+ * ConfirmModal: Component modal hộp thoại xác nhận / thông báo chuẩn phong cách Dark Mode KINOX
  */
 export const ConfirmModal = ({
   isOpen,
@@ -10,6 +10,7 @@ export const ConfirmModal = ({
   message,
   confirmText = 'Đồng ý',
   cancelText = 'Hủy bỏ',
+  showCancel = true,
   type = 'danger', // 'danger' | 'warning' | 'info'
   onConfirm,
   onCancel,
@@ -59,14 +60,16 @@ export const ConfirmModal = ({
 
         {/* Nút thao tác Đồng ý / Hủy */}
         <div className="flex items-center justify-end gap-2.5 mt-6 pt-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isLoading}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold rounded-xl border border-white/10 transition cursor-pointer disabled:opacity-50"
-          >
-            {cancelText}
-          </button>
+          {showCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isLoading}
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold rounded-xl border border-white/10 transition cursor-pointer disabled:opacity-50"
+            >
+              {cancelText}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}

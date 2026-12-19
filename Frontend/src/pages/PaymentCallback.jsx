@@ -7,7 +7,7 @@ const PaymentCallback = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const bookingId = searchParams.get('bookingId');
+  const bookingId = searchParams.get('bookingId') || sessionStorage.getItem('last_payment_booking_id');
   const urlResultCode = searchParams.get('resultCode');
   const urlStatus = searchParams.get('status');
   const urlMessage = searchParams.get('message');
@@ -24,6 +24,7 @@ const PaymentCallback = () => {
       if (bookingId) {
         try {
           const res = await usePayments.getPaymentStatus(bookingId);
+          sessionStorage.removeItem('last_payment_booking_id');
           setPaymentInfo(res);
           if (res.paymentStatus === 'success' || res.resultCode === 0) {
             setIsSuccess(true);

@@ -81,6 +81,8 @@ public sealed class UserService : IUserService
         CreateAdminUserRequest request,
         CancellationToken cancellationToken)
     {
+        if (!IsValidFullName(request.FullName))
+            return new(BadRequest, Message: "Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.");
         if (!TryGetSupportedRole(request.Role, out var roleName))
             return new(BadRequest, Message: "Vai trò phải là Customer, Staff hoặc Admin.");
         if (!IsValidPhone(request.Phone))
@@ -123,6 +125,8 @@ public sealed class UserService : IUserService
         UpdateAdminUserRequest request,
         CancellationToken cancellationToken)
     {
+        if (!IsValidFullName(request.FullName))
+            return new(BadRequest, Message: "Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.");
         if (!TryGetSupportedRole(request.Role, out var roleName))
             return new(BadRequest, Message: "Vai trò phải là Customer, Staff hoặc Admin.");
         if (!IsValidPhone(request.Phone))
@@ -242,6 +246,9 @@ public sealed class UserService : IUserService
             stats.TotalSpent,
             new DateTimeOffset(DateTime.SpecifyKind(user.CreatedAt, DateTimeKind.Utc)));
     }
+
+    private static bool IsValidFullName(string? fullName) =>
+        !string.IsNullOrWhiteSpace(fullName) && Regex.IsMatch(fullName.Trim(), @"^[\p{L}\s]+$");
 
     private static bool IsValidPhone(string? phone) =>
         string.IsNullOrWhiteSpace(phone) || Regex.IsMatch(phone.Trim(), @"^[0-9]{10}$");

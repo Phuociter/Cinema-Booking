@@ -6,7 +6,8 @@ import ForgotPasswordForm from './ForgotPasswordForm';
 
 const IS_CLERK_ENABLED = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const VIETNAM_PHONE_PATTERN = /^(03|05|07|08|09)\d{8}$/;
+const FULL_NAME_PATTERN = /^[\p{L}\s]+$/u;
+const PHONE_PATTERN = /^\d{10}$/;
 
 function ClerkAuthSection({ isLogin, onClose, setError }) {
   const { loginWithClerk, isAuthenticated } = useAuth();
@@ -169,24 +170,49 @@ export default function AuthModal({ mode, onClose }) {
     event.preventDefault();
     setError('');
 
+    if (!isLogin) {
+      const trimmedName = form.fullName.trim();
+      if (!trimmedName) {
+        setError('Họ và tên không được để trống.');
+        return;
+      }
+      if (!FULL_NAME_PATTERN.test(trimmedName)) {
+        setError('Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.');
+        return;
+      }
+
+      const trimmedPhone = form.phone.trim();
+      if (!PHONE_PATTERN.test(trimmedPhone)) {
+        setError('Số điện thoại phải nhập đủ đúng 10 chữ số.');
+        return;
+      }
+    }
+
     if (!EMAIL_PATTERN.test(form.email.trim())) {
       setError('Vui lòng nhập địa chỉ email hợp lệ.');
       return;
     }
 
-    if (form.password.length < 6) {
-      setError('Mật khẩu phải có tối thiểu 6 ký tự.');
-      return;
-    }
+    if (isLogin) {
+      if (!form.password) {
+        setError('Vui lòng nhập mật khẩu.');
+        return;
+      }
+    } else {
+      if (form.password.length < 6) {
+        setError('Mật khẩu phải có tối thiểu 6 ký tự.');
+        return;
+      }
 
-    if (!isLogin && form.password !== form.confirmPassword) {
-      setError('Mật khẩu nhập lại không khớp.');
-      return;
-    }
+      if (form.confirmPassword.length < 6) {
+        setError('Mật khẩu nhập lại phải có tối thiểu 6 ký tự.');
+        return;
+      }
 
-    if (!isLogin && form.phone && !VIETNAM_PHONE_PATTERN.test(form.phone)) {
-      setError('Số điện thoại phải gồm 10 số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.');
-      return;
+      if (form.password !== form.confirmPassword) {
+        setError('Mật khẩu nhập lại không khớp.');
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -198,7 +224,7 @@ export default function AuthModal({ mode, onClose }) {
           fullName: form.fullName.trim(),
           email: form.email.trim(),
           password: form.password,
-          phone: form.phone,
+          phone: form.phone.trim(),
         });
       }
       onClose();
@@ -248,15 +274,15 @@ export default function AuthModal({ mode, onClose }) {
           />
         ) : (
           <>
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={submit} noValidate className="space-y-4">
               {!isLogin && (
                 <>
                   <input name="fullName" value={form.fullName} onChange={updateField} placeholder="Họ và tên" maxLength={150} required className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
-                  <input name="phone" type="tel" inputMode="numeric" value={form.phone} onChange={updateField} placeholder="Số điện thoại (không bắt buộc)" maxLength={10} pattern="(03|05|07|08|09)[0-9]{8}" className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
+                  <input name="phone" type="tel" inputMode="numeric" value={form.phone} onChange={updateField} placeholder="Số điện thoại (10 chữ số)" maxLength={10} required className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
                 </>
               )}
               <input name="email" type="email" value={form.email} onChange={updateField} placeholder="Email" maxLength={254} required className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
-              <input name="password" type="password" value={form.password} onChange={updateField} placeholder="Mật khẩu" minLength={6} required className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
+              <input name="password" type="password" value={form.password} onChange={updateField} placeholder="Mật khẩu" minLength={isLogin ? undefined : 6} required className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white outline-none focus:border-red-500" />
               {!isLogin && (
                 <input
                   name="confirmPassword"

@@ -31,6 +31,7 @@ public interface ICinemaRepository
 
     // Ghế
     Task<List<Seat>> GetSeatsByAuditoriumIdAsync(Guid auditoriumId);
+    Task<List<SeatType>> GetSeatTypesAsync();
     Task<bool> AuditoriumHasSeatsAsync(Guid auditoriumId);
 
     // Suất chiếu liên quan

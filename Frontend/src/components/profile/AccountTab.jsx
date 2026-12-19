@@ -175,6 +175,10 @@ const AccountTab = () => {
       toast.error('Mật khẩu mới phải có ít nhất 6 ký tự.');
       return;
     }
+    if (passwords.confirmPassword.length < 6) {
+      toast.error('Mật khẩu xác nhận phải có ít nhất 6 ký tự.');
+      return;
+    }
     if (passwords.newPassword !== passwords.confirmPassword) {
       toast.error('Mật khẩu xác nhận không khớp.');
       return;

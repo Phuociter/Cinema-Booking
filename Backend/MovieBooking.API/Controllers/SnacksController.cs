@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MovieBooking.Service.DTOs;
 using MovieBooking.Service.Interfaces;
@@ -40,24 +41,38 @@ namespace MovieBooking.API.Controllers
         }
 
         [HttpPost("api/snacks")]
-        // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateSnack([FromBody] SnackDto snackDto)
         {
-            var created = await _snackService.CreateSnackAsync(snackDto);
-            return CreatedAtAction(nameof(GetAllSnacks), new { id = created.Id }, created);
+            try
+            {
+                var created = await _snackService.CreateSnackAsync(snackDto);
+                return CreatedAtAction(nameof(GetAllSnacks), new { id = created.Id }, created);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         [HttpPut("api/snacks/{id}")]
-        // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateSnack(Guid id, [FromBody] SnackDto snackDto)
         {
-            var success = await _snackService.UpdateSnackAsync(id, snackDto);
-            if (!success) return NotFound(new { message = "Không tìm thấy món hoặc món đã bị xóa." });
-            return Ok(new { message = "Cập nhật thành công." });
+            try
+            {
+                var success = await _snackService.UpdateSnackAsync(id, snackDto);
+                if (!success) return NotFound(new { message = "Không tìm thấy món hoặc món đã bị xóa." });
+                return Ok(new { message = "Cập nhật thành công." });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         [HttpDelete("api/snacks/{id}")]
-        // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteSnack(Guid id)
         {
             var success = await _snackService.DeleteSnackAsync(id);
@@ -79,7 +94,7 @@ namespace MovieBooking.API.Controllers
         }
 
         [HttpPost("api/cinemas/{cinemaId}/snacks")]
-        // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AddSnackToCinema(Guid cinemaId, [FromBody] AddCinemaSnackRequest request)
         {
             var success = await _snackService.AddSnackToCinemaAsync(cinemaId, request.SnackId, request.Price);
@@ -88,7 +103,7 @@ namespace MovieBooking.API.Controllers
         }
 
         [HttpPut("api/cinemas/{cinemaId}/snacks/{snackId}")]
-        // [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> UpdateCinemaSnack(Guid cinemaId, Guid snackId, [FromBody] UpdateCinemaSnackRequest request)
         {
             // API này gánh luôn 2 nhiệm vụ: Sửa giá VÀ Ẩn/Hiện món (thay cho chức năng Xóa cứng cũ)

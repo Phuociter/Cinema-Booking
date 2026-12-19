@@ -112,7 +112,7 @@ const Navbar = () => {
             >
               <img 
                 src={assets.logo} 
-                alt="MovieHub Logo" 
+                alt="KINOX Logo" 
                 className="h-8 lg:h-10 w-auto transition-transform duration-300 group-hover:scale-105"
               />
             </Link>

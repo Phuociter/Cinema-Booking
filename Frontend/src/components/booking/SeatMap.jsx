@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useShowtimes } from '../../api';
 import { Loader2, AlertCircle, Lock } from 'lucide-react';
+import { ConfirmModal } from '../ConfirmModal';
 
 const AUDITORIUM_ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -50,6 +51,7 @@ const SeatMap = ({ showtimeId, selectedSeats: externalSelectedSeats, onSeatSelec
   const [internalSelectedSeats, setInternalSelectedSeats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [noticeMessage, setNoticeMessage] = useState('');
 
   const isControlled = externalSelectedSeats !== undefined;
   const selectedSeats = isControlled ? externalSelectedSeats : internalSelectedSeats;
@@ -84,7 +86,7 @@ const SeatMap = ({ showtimeId, selectedSeats: externalSelectedSeats, onSeatSelec
     // Tìm ghế cặp đôi đi kèm nếu là ghế Couple (cùng hàng, cặp cột 1-2, 3-4, 5-6, 7-8...)
     const partnerSeat = findCouplePartner(seat, seats);
     if (partnerSeat && partnerSeat.status === 'reserved') {
-      alert(`Ghế đôi đi kèm (${partnerSeat.seatCode}) đã có người đặt, không thể chọn ghế này.`);
+      setNoticeMessage(`Ghế đôi đi kèm (${partnerSeat.seatCode}) đã có người đặt, không thể chọn ghế này.`);
       return;
     }
 
@@ -102,7 +104,7 @@ const SeatMap = ({ showtimeId, selectedSeats: externalSelectedSeats, onSeatSelec
       const newSeats = seatsToAdd.filter((s) => !existingIds.has(s.id));
 
       if (selectedSeats.length + newSeats.length > maxSeats) {
-        alert(`Chỉ được chọn tối đa ${maxSeats} ghế cho một lần đặt vé.`);
+        setNoticeMessage(`Chỉ được chọn tối đa ${maxSeats} ghế cho một lần đặt vé.`);
         return;
       }
       updated = [...selectedSeats, ...newSeats];
@@ -215,6 +217,17 @@ const SeatMap = ({ showtimeId, selectedSeats: externalSelectedSeats, onSeatSelec
           <span className="text-slate-500">Đã đặt</span>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(noticeMessage)}
+        title="Thông báo chọn ghế"
+        message={noticeMessage}
+        confirmText="Đã hiểu"
+        showCancel={false}
+        type="warning"
+        onConfirm={() => setNoticeMessage('')}
+        onCancel={() => setNoticeMessage('')}
+      />
     </div>
   );
 };

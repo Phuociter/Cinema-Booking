@@ -206,13 +206,16 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85"
+      onClick={onClose}
+    >
       <div 
         className="relative w-full max-w-[1360px] bg-gradient-to-b from-[#161824] via-[#10121a] to-[#0c0d14] border border-white/20 rounded-none shadow-2xl shadow-red-950/40 max-h-[90vh] flex flex-col overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. HEADER CỐ ĐỊNH: Luôn nhìn thấy thông tin phim & nút X đóng modal */}
-        <div className="flex-shrink-0 p-5 sm:p-6 pb-4 border-b border-white/10 bg-[#161824]/95 backdrop-blur-md relative z-10">
+        <div className="flex-shrink-0 p-5 sm:p-6 pb-4 border-b border-white/10 bg-[#161824] relative z-10">
           <button
             onClick={onClose}
             className="absolute top-5 right-5 w-9 h-9 rounded-none bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
@@ -271,7 +274,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
         `}</style>
 
         {/* NỘI DUNG CUỘN ÊM ÁI BÊN TRONG: Không chạm mép viền bo tròn */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 pt-4 space-y-5 scroll-smooth city-showtime-modal-scroll">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 pt-4 space-y-5 city-showtime-modal-scroll [contain:layout_paint]">
           {/* 2. Thanh Chọn Ngày: 30 ngày (2 Dòng x 15 ngày trải đều) */}
           <div className="pb-4 border-b border-white/10">
             <div className="flex items-center justify-between mb-3">
@@ -378,7 +381,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
                   title={hasShowtimes ? `${city} có rạp chiếu phim này` : `${city} chưa có suất chiếu`}
                 >
                   {hasShowtimes && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   )}
                   {city}
                 </button>
@@ -468,7 +471,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
                 Chưa có suất chiếu tại {selectedCity} cho ngày này
               </p>
               <p className="text-xs text-gray-500 max-w-md mx-auto">
-                Dady vui lòng chọn ngày khác trên thanh 30 ngày hoặc chọn các tỉnh thành lớn có nhiều cụm rạp như TP. Hồ Chí Minh, Hà Nội, Đà Nẵng.
+                Bạn vui lòng chọn ngày khác trên thanh 30 ngày hoặc chọn các tỉnh thành lớn có nhiều cụm rạp như TP. Hồ Chí Minh, Hà Nội, Đà Nẵng.
               </p>
             </div>
           )}
