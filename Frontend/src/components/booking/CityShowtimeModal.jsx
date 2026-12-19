@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShowtimes } from '../../api';
+import { resolvePoster, handleImageError } from '../../utils/imageHelper';
 import { 
   X, 
   Calendar, 
@@ -30,7 +31,12 @@ const matchesCity = (cinemaCity, selectedCity) => {
   const c = cinemaCity.toLowerCase().trim();
   const s = selectedCity.toLowerCase().trim();
   if (c === s) return true;
-  if (s === 'hồ chí minh' && (c.includes('hồ chí minh') || c.includes('hcm') || c.includes('sài gòn'))) return true;
+  if (s === 'hồ chí minh' && (
+    c.includes('hồ chí minh')
+    || c.includes('hcm')
+    || c.includes('sài gòn')
+    || c.includes('h? ch? minh')
+  )) return true;
   if (s === 'hà nội' && c.includes('hà nội')) return true;
   if (s === 'đà nẵng' && c.includes('đà nẵng')) return true;
   if (s === 'cần thơ' && c.includes('cần thơ')) return true;
@@ -118,7 +124,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
           pageSize: 100 // Lấy tối đa 100 suất chiếu để nạp đầy đủ rạp
         });
 
-        setShowtimes(data?.items || []);
+        setShowtimes(data?.data?.items ?? data?.items ?? []);
       } catch (err) {
         console.error('Lỗi khi tải lịch chiếu cho modal:', err);
         setShowtimes([]);
@@ -200,13 +206,16 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85"
+      onClick={onClose}
+    >
       <div 
         className="relative w-full max-w-[1360px] bg-gradient-to-b from-[#161824] via-[#10121a] to-[#0c0d14] border border-white/20 rounded-none shadow-2xl shadow-red-950/40 max-h-[90vh] flex flex-col overflow-hidden text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. HEADER CỐ ĐỊNH: Luôn nhìn thấy thông tin phim & nút X đóng modal */}
-        <div className="flex-shrink-0 p-5 sm:p-6 pb-4 border-b border-white/10 bg-[#161824]/95 backdrop-blur-md relative z-10">
+        <div className="flex-shrink-0 p-5 sm:p-6 pb-4 border-b border-white/10 bg-[#161824] relative z-10">
           <button
             onClick={onClose}
             className="absolute top-5 right-5 w-9 h-9 rounded-none bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
@@ -216,7 +225,8 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pr-12">
             <img
-              src={movie.posterUrl || 'https://picsum.photos/300/450'}
+              src={resolvePoster(movie.posterUrl, movie.id || movie.title)}
+              onError={(e) => handleImageError(e, movie.id || movie.title)}
               alt={movie.title}
               className="w-16 h-24 sm:w-20 sm:h-28 object-cover rounded-xl shadow-lg border border-white/10 flex-shrink-0"
             />
@@ -229,11 +239,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
                   <Clock className="w-3.5 h-3.5 text-gray-400" />
                   {movie.durationMin || 90} phút
                 </span>
-                {movie.ratingScore && (
-                  <span className="text-xs text-amber-400 font-semibold flex items-center gap-1">
-                    ★ {Number(movie.ratingScore).toFixed(1)}
-                  </span>
-                )}
+
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-white tracking-wide mb-1">
                 {movie.title}
@@ -268,7 +274,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
         `}</style>
 
         {/* NỘI DUNG CUỘN ÊM ÁI BÊN TRONG: Không chạm mép viền bo tròn */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 pt-4 space-y-5 scroll-smooth city-showtime-modal-scroll">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 pt-4 space-y-5 city-showtime-modal-scroll [contain:layout_paint]">
           {/* 2. Thanh Chọn Ngày: 30 ngày (2 Dòng x 15 ngày trải đều) */}
           <div className="pb-4 border-b border-white/10">
             <div className="flex items-center justify-between mb-3">
@@ -375,7 +381,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
                   title={hasShowtimes ? `${city} có rạp chiếu phim này` : `${city} chưa có suất chiếu`}
                 >
                   {hasShowtimes && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   )}
                   {city}
                 </button>
@@ -465,7 +471,7 @@ const CityShowtimeModal = ({ isOpen, onClose, movie, initialDate }) => {
                 Chưa có suất chiếu tại {selectedCity} cho ngày này
               </p>
               <p className="text-xs text-gray-500 max-w-md mx-auto">
-                Dady vui lòng chọn ngày khác trên thanh 30 ngày hoặc chọn các tỉnh thành lớn có nhiều cụm rạp như TP. Hồ Chí Minh, Hà Nội, Đà Nẵng.
+                Bạn vui lòng chọn ngày khác trên thanh 30 ngày hoặc chọn các tỉnh thành lớn có nhiều cụm rạp như TP. Hồ Chí Minh, Hà Nội, Đà Nẵng.
               </p>
             </div>
           )}

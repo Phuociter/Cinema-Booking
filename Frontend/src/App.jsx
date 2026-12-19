@@ -7,7 +7,6 @@ import { Toaster } from 'react-hot-toast';
 import Home from './pages/Home';
 import Movies from './pages/Movies';
 import MovieDetail from './pages/MovieDetail';
-import SeatLayout from './pages/SeatLayout';
 import BookingPage from './pages/BookingPage';
 import Theaters from './pages/Theaters';
 import Releases from './pages/Releases';
@@ -29,6 +28,7 @@ import AdminCinemas from './pages/admin/AdminCinemas';
 import AdminShowtimes from './pages/admin/AdminShowtimes';
 import AdminSnacks from './pages/admin/AdminSnacks';
 import AdminUsers from './pages/admin/AdminUsers';
+import AdminOrders from './pages/admin/AdminOrders';
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, openLoginModal } = useAuth();
@@ -137,6 +137,7 @@ const App = () => {
           <Route path="movies" element={<AdminMovies />} />
           <Route path="cinemas" element={<AdminCinemas />} />
           <Route path="showtimes" element={<AdminShowtimes />} />
+          <Route path="orders" element={<AdminOrders />} />
           <Route path="snacks" element={<AdminSnacks />} />
           <Route path="users" element={<AdminUsers />} />
         </Route>
@@ -150,7 +151,6 @@ const App = () => {
           <Route path='/cinemas' element={<Theaters />} />
           <Route path='/theaters' element={<Theaters />} />
           <Route path='/booking/:showtimeId' element={<ProtectedRoute><BookingPage /></ProtectedRoute>} />
-          <Route path='/movies/book/:movieId/:showId' element={<ProtectedRoute><SeatLayout /></ProtectedRoute>} />
           <Route path='/releases' element={<Releases />} />
           <Route path='/favorites' element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
           <Route path='/my-booking' element={<ProtectedRoute><MyBooking /></ProtectedRoute>} />

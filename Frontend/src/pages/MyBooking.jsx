@@ -22,11 +22,11 @@ import {
   ChevronRight,
   CreditCard
 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas } from 'qrcode.react';
 import BlurCircle from '../components/BlurCircle';
 import { useConfirm } from '../components/ConfirmModal';
 
-const MyBooking = () => {
+const MyBooking = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { confirm, ConfirmDialog } = useConfirm();
 
@@ -84,6 +84,7 @@ const MyBooking = () => {
       setPayingBookingId(booking.id);
       const res = await usePayments.createPayment(booking.id);
       if (res?.payUrl) {
+        sessionStorage.setItem('last_payment_booking_id', booking.id);
         window.location.href = res.payUrl;
       } else {
         alert('Không tìm thấy đường dẫn thanh toán MoMo.');
@@ -169,22 +170,34 @@ const MyBooking = () => {
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white pt-24 pb-16 px-4 sm:px-6 relative overflow-hidden">
-      <BlurCircle top="80px" left="-50px" />
-      <BlurCircle bottom="100px" right="-50px" />
+    <div className={embedded ? "text-white" : "min-h-screen bg-slate-950 text-white pt-24 pb-16 px-4 sm:px-6 relative overflow-hidden"}>
+      {!embedded && (
+        <>
+          <BlurCircle top="80px" left="-50px" />
+          <BlurCircle bottom="100px" right="-50px" />
+        </>
+      )}
 
-      <div className="max-w-7xl mx-auto relative z-10">
+      <div className={embedded ? "relative z-10" : "max-w-7xl mx-auto relative z-10"}>
         {/* Header & Controls */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-white/10 pb-6">
-          <div>
-            <div className="flex items-center gap-2 text-red-500 font-semibold text-sm uppercase tracking-wider mb-1">
-              <Ticket className="w-4 h-4" /> Tài khoản của tôi
+          {!embedded ? (
+            <div>
+              <div className="flex items-center gap-2 text-red-500 font-semibold text-sm uppercase tracking-wider mb-1">
+                <Ticket className="w-4 h-4" /> Tài khoản của tôi
+              </div>
+              <h1 className="text-3xl font-extrabold text-white">Lịch Sử Đặt Vé</h1>
+              <p className="text-slate-400 text-sm mt-1">
+                Xem lại danh sách vé đã đặt và mã QR điện tử để vào rạp chiếu phim
+              </p>
             </div>
-            <h1 className="text-3xl font-extrabold text-white">Lịch Sử Đặt Vé</h1>
-            <p className="text-slate-400 text-sm mt-1">
-              Xem lại danh sách vé đã đặt và mã QR điện tử để vào rạp chiếu phim
-            </p>
-          </div>
+          ) : (
+            <div>
+              <p className="text-slate-400 text-sm">
+                Danh sách vé điện tử đã đặt của bạn kèm mã QR và trạng thái thanh toán
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
             {/* Search Box */}
@@ -498,8 +511,14 @@ const MyBooking = () => {
 
       {/* MODAL CHI TIẾT VÉ & MÃ QR ĐIỆN TỬ */}
       {selectedBookingForModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-slate-900 border border-white/15 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
+          onClick={() => setSelectedBookingForModal(null)}
+        >
+          <div
+            className="bg-slate-900 border border-white/15 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Modal Header */}
             <div className="p-5 border-b border-white/10 flex items-center justify-between bg-slate-950/60">
               <div className="flex items-center gap-2 text-white font-bold text-base">
@@ -515,7 +534,7 @@ const MyBooking = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 max-h-[75vh] overflow-y-auto space-y-6">
+            <div className="p-6 max-h-[75vh] overflow-y-auto overscroll-contain space-y-6 [contain:layout_paint]">
               {/* Phim & Suất chiếu */}
               <div className="text-center">
                 <h2 className="text-xl font-black text-white mb-1">
@@ -557,11 +576,11 @@ const MyBooking = () => {
                     key={ticket.id || idx}
                     className="bg-white rounded-2xl p-4 text-slate-900 shadow-md flex flex-col items-center justify-center text-center"
                   >
-                    <div className="p-2 bg-white rounded-xl shadow-inner border border-slate-200">
-                      <QRCodeSVG
+                    <div className="p-2 bg-white rounded-xl border border-slate-200">
+                      <QRCodeCanvas
                         value={ticket.qrCode || `TICKET-${ticket.id || idx}`}
                         size={150}
-                        level="H"
+                        level="M"
                         includeMargin={true}
                       />
                     </div>

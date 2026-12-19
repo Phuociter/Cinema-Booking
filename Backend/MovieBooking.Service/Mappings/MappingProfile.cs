@@ -43,10 +43,15 @@ public class MappingProfile : Profile
             .ForMember(d => d.ExtraPrice, opt => opt.MapFrom(s => s.Seat.SeatType.ExtraPrice))
             .ForMember(d => d.TotalPrice, opt => opt.MapFrom(s => s.Showtime.BasePrice + s.Seat.SeatType.ExtraPrice));
 
-        CreateMap<Snack, SnackDto>();
+        CreateMap<SnackCategory, SnackCategoryDto>();
+
+        CreateMap<Snack, SnackDto>()
+            .ForMember(d => d.CategoryName, opt => opt.MapFrom(s => s.Category != null ? s.Category.Name : null));
 
         CreateMap<CinemaSnack, CinemaSnackDto>()
             .ForMember(d => d.Name, opt => opt.MapFrom(s => s.Snack.Name))
+            .ForMember(d => d.CategoryId, opt => opt.MapFrom(s => s.Snack.CategoryId))
+            .ForMember(d => d.CategoryName, opt => opt.MapFrom(s => s.Snack.Category != null ? s.Snack.Category.Name : null))
             .ForMember(d => d.Description, opt => opt.MapFrom(s => s.Snack.Description))
             .ForMember(d => d.ImageUrl, opt => opt.MapFrom(s => s.Snack.ImageUrl));
 

@@ -22,4 +22,5 @@ public class Movie : ISoftDeletable
     public ICollection<MovieDirector> MovieDirectors { get; set; } = new List<MovieDirector>();
     public ICollection<MovieActor> MovieActors { get; set; } = new List<MovieActor>();
     public ICollection<Showtime> Showtimes { get; set; } = new List<Showtime>();
+    public ICollection<UserFavorite> UserFavorites { get; set; } = new List<UserFavorite>();
 }

@@ -212,9 +212,6 @@ const BookingSummary = ({ showtimeId, cinemaId, selectedSeats = [], totalHoldPri
             <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
                 <span>🍿</span> Bắp Nước & Thanh Toán
             </h2>
-            <p className="text-slate-400 text-sm mb-4">
-                Chọn bắp nước từ menu cụm rạp, tính tổng tiền và thanh toán trực tiếp qua MoMo QR.
-            </p>
 
             {/* KHU VỰC HIỂN THỊ DANH SÁCH BẮP NƯỚC */}
             <div className="mb-6 space-y-3 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
@@ -230,7 +227,14 @@ const BookingSummary = ({ showtimeId, cinemaId, selectedSeats = [], totalHoldPri
                                     className="w-12 h-12 object-cover rounded-lg border border-white/10"
                                 />
                                 <div>
-                                    <h4 className="text-sm font-semibold text-white">{snack.name}</h4>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        <h4 className="text-sm font-semibold text-white">{snack.name}</h4>
+                                        {snack.categoryName && (
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300">
+                                                {snack.categoryName}
+                                            </span>
+                                        )}
+                                    </div>
                                     <p className="text-xs text-red-400 font-medium">{(snack.price || 0).toLocaleString('vi-VN')} đ</p>
                                 </div>
                             </div>
@@ -287,8 +291,7 @@ const BookingSummary = ({ showtimeId, cinemaId, selectedSeats = [], totalHoldPri
                         </>
                     ) : selectedSeats.length > 0 ? (
                         <>
-                            <span>Thanh Toán MoMo</span>
-                            <span className="text-xs bg-black/30 px-2 py-0.5 rounded-full">QR </span>
+                            <span>Thanh Toán</span>
                         </>
                     ) : (
                         'Vui Lòng Chọn Ghế Trước'

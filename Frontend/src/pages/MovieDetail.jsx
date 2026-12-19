@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
-  Star, 
   Clock, 
   MapPin, 
   Ticket, 
@@ -16,13 +16,53 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { axiosInstance } from '../api';
+import { useFavorites, FAVORITES_EVENT } from '../api/useFavorites';
+import { useAuth } from '../auth/AuthContext';
+import toast from 'react-hot-toast';
 import BlurCircle from '../components/BlurCircle';
 import MovieCard from '../components/MovieCard';
 import CityShowtimeModal from '../components/booking/CityShowtimeModal';
+import { resolvePoster, resolveBackdrop, handleImageError } from '../utils/imageHelper';
 
+const ActorAvatar = ({ actor }) => {
+  const [imageFailed, setImageFailed] = useState(!actor?.profilePath);
+  const initials = (actor?.name || '?')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || '?';
+
+  if (imageFailed) {
+    return (
+      <div
+        role="img"
+        aria-label={`Ảnh đại diện ${actor?.name || 'diễn viên'}`}
+        className="w-20 h-20 rounded-full mx-auto mb-3 flex items-center justify-center
+          bg-gradient-to-br from-red-500 to-purple-700 text-white text-xl font-bold
+          shadow-md border border-white/10 group-hover:scale-105 transition-transform"
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={actor.profilePath}
+      alt={actor.name || 'Diễn viên'}
+      onError={() => setImageFailed(true)}
+      className="w-20 h-20 object-cover rounded-full mx-auto mb-3 shadow-md
+        border border-white/10 group-hover:scale-105 transition-transform"
+      loading="lazy"
+    />
+  );
+};
 const MovieDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, isAuthenticated, openLoginModal } = useAuth();
 
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -30,6 +70,7 @@ const MovieDetail = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const [relatedMovies, setRelatedMovies] = useState([]);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Gọi API lấy thông tin chi tiết phim thật từ Backend
   useEffect(() => {
@@ -45,9 +86,16 @@ const MovieDetail = () => {
         if (!isMounted) return;
         setMovie(data);
 
-        // Kiểm tra danh sách yêu thích trong localStorage
-        const favorites = JSON.parse(localStorage.getItem('yeuThichPhim')) || [];
-        setIsFavorite(favorites.some((f) => f.id === data.id || f._id === data.id));
+        // Kiểm tra danh sách yêu thích từ API /api/favorites (nếu đã đăng nhập)
+        if (isAuthenticated && user?.id) {
+          await useFavorites.ensureLoaded(user.id);
+          if (isMounted) {
+            const currentMovieId = data.id ?? data._id;
+            setIsFavorite(useFavorites.isFavorite(currentMovieId));
+          }
+        } else if (isMounted) {
+          setIsFavorite(false);
+        }
 
         // Nạp thêm danh sách phim gợi ý thật từ Backend
         try {
@@ -73,20 +121,87 @@ const MovieDetail = () => {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, refreshKey, isAuthenticated, user?.id]);
 
-  // Toggle lưu phim yêu thích
-  const toggleFavorite = () => {
+  useEffect(() => {
+    const syncFavorite = () => {
+      if (movie) {
+        setIsFavorite(isAuthenticated && useFavorites.isFavorite(movie.id ?? movie._id));
+      }
+    };
+    window.addEventListener(FAVORITES_EVENT, syncFavorite);
+    return () => window.removeEventListener(FAVORITES_EVENT, syncFavorite);
+  }, [movie, isAuthenticated]);
+
+
+  // Đồng bộ chi tiết phim khi Admin thêm, sửa hoặc xóa phim.
+  useEffect(() => {
+    let disposed = false;
+    let connection;
+
+    const connect = async () => {
+      const apiBaseUrl = (
+        import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+      ).replace(/\/+$/, '');
+      const hubUrl = apiBaseUrl.replace(/\/api$/i, '') + '/hubs/movies';
+
+      connection = new HubConnectionBuilder()
+        .withUrl(hubUrl)
+        .withAutomaticReconnect()
+        .configureLogging(LogLevel.Warning)
+        .build();
+
+      const refresh = () => {
+        if (!disposed) setRefreshKey(value => value + 1);
+      };
+
+      connection.on('MovieCreated', refresh);
+      connection.on('MovieUpdated', refresh);
+      connection.on('MovieDeleted', refresh);
+      connection.onreconnected(refresh);
+
+      try {
+        await connection.start();
+        if (disposed) await connection.stop();
+      } catch (error) {
+        if (!disposed) console.warn('SignalR chi tiết phim:', error);
+      }
+    };
+
+    void connect();
+
+    return () => {
+      disposed = true;
+      if (connection) void connection.stop().catch(() => {});
+    };
+  }, []);
+  // Toggle yêu thích và đồng bộ DB (user_favorites)
+  const toggleFavorite = async () => {
     if (!movie) return;
-    const favorites = JSON.parse(localStorage.getItem('yeuThichPhim')) || [];
-    let newFavorites;
-    if (isFavorite) {
-      newFavorites = favorites.filter((f) => f.id !== movie.id && f._id !== movie.id);
-    } else {
-      newFavorites = [...favorites, movie];
+
+    if (!isAuthenticated) {
+      toast('Vui lòng đăng nhập để lưu phim yêu thích!', { icon: '🔒' });
+      openLoginModal();
+      return;
     }
-    localStorage.setItem('yeuThichPhim', JSON.stringify(newFavorites));
-    setIsFavorite(!isFavorite);
+
+    const movieId = movie.id ?? movie._id;
+    const alreadyFavorite = useFavorites.isFavorite(movieId);
+
+    try {
+      if (alreadyFavorite) {
+        await useFavorites.removeFavorite(movieId);
+        setIsFavorite(false);
+        toast.success('Đã bỏ phim khỏi danh sách yêu thích.');
+      } else {
+        await useFavorites.addFavorite(movie);
+        setIsFavorite(true);
+        toast.success('Đã thêm phim vào danh sách yêu thích.');
+      }
+    } catch (error) {
+      console.error('Không thể cập nhật danh sách yêu thích:', error);
+      toast.error(error?.message || 'Không thể cập nhật danh sách yêu thích.');
+    }
   };
 
   // Trạng thái đang tải dữ liệu
@@ -153,8 +268,8 @@ const MovieDetail = () => {
     );
   }
 
-  const backdropSrc = movie.backdropUrl || movie.posterUrl || 'https://picsum.photos/1280/720';
-  const posterSrc = movie.posterUrl || movie.backdropUrl || 'https://picsum.photos/400/600';
+  const backdropSrc = resolveBackdrop(movie.backdropUrl || movie.posterUrl, movie.id || movie.title);
+  const posterSrc = resolvePoster(movie.posterUrl || movie.backdropUrl, movie.id || movie.title);
   const releaseYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : 'N/A';
   const formattedReleaseDate = movie.releaseDate
     ? new Date(movie.releaseDate).toLocaleDateString('vi-VN')
@@ -179,6 +294,7 @@ const MovieDetail = () => {
               <img
                 src={posterSrc}
                 alt={`Poster phim ${movie.title}`}
+                onError={(event) => handleImageError(event, movie.id || movie.title)}
                 className="w-full max-w-xs md:max-w-sm rounded-2xl shadow-2xl object-cover h-[450px] border border-white/10"
                 loading="lazy"
               />
@@ -196,12 +312,7 @@ const MovieDetail = () => {
                   <Clock className="w-4 h-4 text-blue-400" />
                   <span className="text-sm font-medium">{movie.durationMin || 'N/A'} phút</span>
                 </div>
-                <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10">
-                  <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                  <span className="text-sm font-medium">
-                    {movie.ratingScore ? movie.ratingScore.toFixed(1) : 'Chưa có'} điểm
-                  </span>
-                </div>
+
                 <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10">
                   <Film className="w-4 h-4 text-green-400" />
                   <span className="text-sm font-medium">{genreListText}</span>
@@ -225,6 +336,7 @@ const MovieDetail = () => {
                 >
                   <Ticket className="w-5 h-5" /> Đặt Vé Ngay
                 </button>
+                {/* Tạm ẩn chức năng Xem Trailer
                 {movie.trailerUrl ? (
                   <a
                     href={movie.trailerUrl}
@@ -242,6 +354,7 @@ const MovieDetail = () => {
                     <Play className="w-5 h-5" /> Trailer chưa khả dụng
                   </button>
                 )}
+                */}
                 <button
                   onClick={toggleFavorite}
                   className={`px-6 py-3 ${
@@ -270,7 +383,7 @@ const MovieDetail = () => {
             </div>
             <div className="space-y-3">
               <p><strong>Phân loại độ tuổi:</strong> {movie.ageRating || 'P - Phổ biến mọi lứa tuổi'}</p>
-              <p><strong>Điểm đánh giá:</strong> {movie.ratingScore ? `${movie.ratingScore.toFixed(1)} / 5.0` : 'Chưa có đánh giá'}</p>
+
               <p><strong>Trạng thái:</strong> {movie.status === 'now_showing' ? 'Đang chiếu rạp' : 'Sắp khởi chiếu'}</p>
             </div>
           </div>
@@ -306,12 +419,7 @@ const MovieDetail = () => {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
               {movie.actors.slice(0, 12).map((actor, index) => (
                 <div key={actor.actorId || index} className="text-center group bg-white/5 p-4 rounded-xl border border-white/5">
-                  <img
-                    src={actor.profilePath || `https://i.pravatar.cc/300?img=${index + 10}`}
-                    alt={actor.name}
-                    className="w-20 h-20 object-cover rounded-full mx-auto mb-3 shadow-md border border-white/10 group-hover:scale-105 transition-transform"
-                    loading="lazy"
-                  />
+                  <ActorAvatar actor={actor} />
                   <p className="text-gray-200 text-sm font-semibold truncate">{actor.name}</p>
                   {actor.characterName && (
                     <p className="text-gray-400 text-xs truncate mt-0.5">{actor.characterName}</p>
@@ -322,7 +430,7 @@ const MovieDetail = () => {
           </div>
         )}
 
-        {/* Trailer Section */}
+        {/* Tạm ẩn Trailer Section
         <div className="mb-12">
           <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
             <Play className="w-6 h-6 text-red-500" /> Trailer Phim
@@ -343,6 +451,7 @@ const MovieDetail = () => {
             </div>
           )}
         </div>
+        */}
 
         {/* Phim Bạn Có Thể Thích (Gợi ý thật từ API) */}
         {relatedMovies.length > 0 && (

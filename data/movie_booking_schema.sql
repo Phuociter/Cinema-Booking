@@ -1,13 +1,13 @@
 -- ============================================================
 -- MOVIE TICKET BOOKING APP - PRODUCTION-READY SCHEMA (PostgreSQL)
--- 21 tables. Soft delete applied ONLY to master/reference tables
+-- 25 tables. Soft delete applied ONLY to master/reference tables
 -- referenced by financial transactions (see note below).
 --
 -- Soft delete tables (deleted_at): Users, Movies, Cinemas,
---   Auditoriums, Snacks, CinemaSnacks, SeatTypes
+--   Auditoriums, Snacks, CinemaSnacks, SeatTypes, Snack_Categories
 -- Hard-delete/relational tables (CASCADE as normal): Genres, Actors,
 --   Directors, Roles, MovieGenres, MovieActors, MovieDirectors,
---   UserRoles, Seats
+--   UserRoles, User_Favorites, Seats, Cities
 -- Transactional tables (use `status`, never delete): Showtimes,
 --   ShowtimeSeats, Bookings, Tickets, Payments
 -- ============================================================
@@ -79,11 +79,19 @@ CREATE TABLE MovieActors (
 -- GROUP 2 (Dev B): CINEMA, AUDITORIUMS & PHYSICAL SEATS
 -- ============================================================
 
+CREATE TABLE Cities (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            VARCHAR(100) NOT NULL UNIQUE,
+    code            VARCHAR(20) NULL UNIQUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE Cinemas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            VARCHAR(150) NOT NULL,
     address         VARCHAR(255),
     city            VARCHAR(100),
+    city_id         UUID NULL REFERENCES Cities(id) ON DELETE RESTRICT,
     hotline         VARCHAR(20),
     image_url       TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -157,9 +165,18 @@ CREATE TABLE ShowtimeSeats (
 -- GROUP 4 (Dev D): BOOKING & SNACKS
 -- ============================================================
 
+CREATE TABLE Snack_Categories (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name            VARCHAR(100) NOT NULL UNIQUE,
+    description     TEXT NULL,
+    display_order   INT NOT NULL DEFAULT 0,
+    deleted_at      TIMESTAMPTZ DEFAULT NULL
+);
+
 CREATE TABLE Snacks (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            VARCHAR(150) NOT NULL,
+    category_id     UUID NULL REFERENCES Snack_Categories(id) ON DELETE RESTRICT,
     image_url       TEXT,
     description     TEXT,
     deleted_at      TIMESTAMPTZ DEFAULT NULL
@@ -183,7 +200,8 @@ CREATE TABLE Bookings (
     total_amount    NUMERIC(12,2) NOT NULL DEFAULT 0,
     status          VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending, success, cancelled
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ NULL
 );
 
 CREATE TABLE Tickets (
@@ -240,6 +258,13 @@ CREATE TABLE UserRoles (
     PRIMARY KEY (user_id, role_id)
 );
 
+CREATE TABLE User_Favorites (
+    user_id         UUID NOT NULL REFERENCES Users(id) ON DELETE CASCADE,
+    movie_id        UUID NOT NULL REFERENCES Movies(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, movie_id)
+);
+
 CREATE TABLE Payments (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     booking_id      UUID NOT NULL REFERENCES Bookings(id) ON DELETE RESTRICT,
@@ -286,6 +311,10 @@ CREATE INDEX idx_cinemas_deleted_at ON Cinemas(deleted_at);
 CREATE INDEX idx_users_deleted_at ON Users(deleted_at);
 CREATE INDEX idx_snacks_deleted_at ON Snacks(deleted_at);
 CREATE INDEX idx_seattypes_deleted_at ON SeatTypes(deleted_at);
+CREATE INDEX idx_cinemas_city_id ON Cinemas(city_id);
+CREATE INDEX idx_snack_categories_deleted_at ON Snack_Categories(deleted_at);
+CREATE INDEX idx_snacks_category_id ON Snacks(category_id);
+CREATE INDEX idx_user_favorites_movie_id ON User_Favorites(movie_id);
 
 -- ============================================================
 -- TRIGGERS: cascade soft-delete

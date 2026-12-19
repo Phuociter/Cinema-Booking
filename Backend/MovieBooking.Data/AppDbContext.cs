@@ -31,6 +31,9 @@ public class AppDbContext : DbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<SnackCategory> SnackCategories => Set<SnackCategory>();
+    public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,17 +47,16 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<CinemaSnack>().ToTable("cinemasnacks");
         modelBuilder.Entity<SeatType>().ToTable("seattypes");
         modelBuilder.Entity<BookingSnack>().ToTable("bookingsnacks");
-
-        modelBuilder.Entity<SeatType>().ToTable("seattypes");
-        modelBuilder.Entity<ShowtimeSeat>().ToTable("showtimeseats");
-        modelBuilder.Entity<CinemaSnack>().ToTable("cinemasnacks");
-        modelBuilder.Entity<BookingSnack>().ToTable("bookingsnacks");
+        modelBuilder.Entity<City>().ToTable("cities");
+        modelBuilder.Entity<SnackCategory>().ToTable("snack_categories");
+        modelBuilder.Entity<UserFavorite>().ToTable("user_favorites");
 
         // Composite Keys
         modelBuilder.Entity<MovieGenre>().HasKey(x => new { x.MovieId, x.GenreId });
         modelBuilder.Entity<MovieDirector>().HasKey(x => new { x.MovieId, x.DirectorId });
         modelBuilder.Entity<MovieActor>().HasKey(x => new { x.MovieId, x.ActorId });
         modelBuilder.Entity<UserRole>().HasKey(x => new { x.UserId, x.RoleId });
+        modelBuilder.Entity<UserFavorite>().HasKey(x => new { x.UserId, x.MovieId });
 
         // Unique Constraints & Indexes
         modelBuilder.Entity<Seat>()
@@ -86,6 +88,32 @@ public class AppDbContext : DbContext
             .HasIndex(x => x.Email)
             .IsUnique()
             .HasFilter("\"deleted_at\" IS NULL");
+
+        // City configuration
+        modelBuilder.Entity<City>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Code).HasMaxLength(20);
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.Name).IsUnique();
+            entity.HasIndex(x => x.Code).IsUnique();
+        });
+
+        // SnackCategory configuration
+        modelBuilder.Entity<SnackCategory>(entity =>
+        {
+            entity.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.DisplayOrder).HasDefaultValue(0);
+            entity.HasIndex(x => x.Name).IsUnique();
+            entity.HasIndex(x => x.DeletedAt);
+        });
+
+        // UserFavorite configuration
+        modelBuilder.Entity<UserFavorite>(entity =>
+        {
+            entity.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            entity.HasIndex(x => x.MovieId);
+        });
 
         // Relationships & Delete Behaviors
         modelBuilder.Entity<Booking>()
@@ -148,12 +176,36 @@ public class AppDbContext : DbContext
             .HasForeignKey(bs => bs.CinemaSnackId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<Cinema>()
+            .HasOne(c => c.CityEntity)
+            .WithMany(ct => ct.Cinemas)
+            .HasForeignKey(c => c.CityId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Snack>()
+            .HasOne(s => s.Category)
+            .WithMany(sc => sc.Snacks)
+            .HasForeignKey(s => s.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<UserFavorite>()
+            .HasOne(uf => uf.User)
+            .WithMany(u => u.UserFavorites)
+            .HasForeignKey(uf => uf.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<UserFavorite>()
+            .HasOne(uf => uf.Movie)
+            .WithMany(m => m.UserFavorites)
+            .HasForeignKey(uf => uf.MovieId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // JSONB column mapping for Payment.Metadata
         modelBuilder.Entity<Payment>()
             .Property(p => p.Metadata)
             .HasColumnType("jsonb");
 
-        // Global Query Filters for the 7 Soft-Deletable entities
+        // Global Query Filters for the 8 Soft-Deletable entities
         modelBuilder.Entity<User>().HasQueryFilter(x => x.DeletedAt == null);
         modelBuilder.Entity<Movie>().HasQueryFilter(x => x.DeletedAt == null);
         modelBuilder.Entity<Cinema>().HasQueryFilter(x => x.DeletedAt == null);
@@ -161,6 +213,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Snack>().HasQueryFilter(x => x.DeletedAt == null);
         modelBuilder.Entity<CinemaSnack>().HasQueryFilter(x => x.DeletedAt == null);
         modelBuilder.Entity<SeatType>().HasQueryFilter(x => x.DeletedAt == null);
+        modelBuilder.Entity<SnackCategory>().HasQueryFilter(x => x.DeletedAt == null);
 
         // Chuẩn hóa tên bảng sang lowercase và tên cột sang snake_case tương thích PostgreSQL
         foreach (var entity in modelBuilder.Model.GetEntityTypes())

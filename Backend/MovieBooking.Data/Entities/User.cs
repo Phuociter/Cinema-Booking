@@ -16,4 +16,5 @@ public class User : ISoftDeletable
 
     public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
+    public ICollection<UserFavorite> UserFavorites { get; set; } = new List<UserFavorite>();
 }
