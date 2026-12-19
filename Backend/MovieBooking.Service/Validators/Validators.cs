@@ -7,7 +7,13 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
     public RegisterRequestValidator()
     {
-        RuleFor(x => x.FullName).NotEmpty().WithMessage("Họ và tên không được để trống").MaximumLength(150);
+        RuleFor(x => x.FullName)
+            .NotEmpty().WithMessage("Họ và tên không được để trống")
+            .MaximumLength(150)
+            .Matches(@"^[\p{L}\s]+$").WithMessage("Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt");
+        RuleFor(x => x.Phone)
+            .NotEmpty().WithMessage("Số điện thoại không được để trống")
+            .Matches(@"^[0-9]{10}$").WithMessage("Số điện thoại phải gồm đúng 10 chữ số");
         RuleFor(x => x.Email).NotEmpty().WithMessage("Email không được để trống").EmailAddress().WithMessage("Email không hợp lệ");
         RuleFor(x => x.Password).NotEmpty().WithMessage("Mật khẩu không được để trống").MinimumLength(6).WithMessage("Mật khẩu phải có tối thiểu 6 ký tự");
     }

@@ -96,7 +96,7 @@ const Footer = () => {
 
   const contactInfo = [
     { icon: Phone, title: "Hotline", content: "+84 123 456 789", href: "tel:+84123456789" },
-    { icon: Mail, title: "Email", content: "contact@movie.vn", href: "mailto:contact@moviehub.vn" },
+    { icon: Mail, title: "Email", content: "contact@kinox.vn", href: "mailto:contact@kinox.vn" },
     { icon: MapPin, title: "Địa chỉ", content: "TP.Hồ Chí Minh", href: "#" }
   ];
 
@@ -106,8 +106,8 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
           {/* Logo & Description */}
           <div>
-            <img src={assets.logo} alt="MovieHub Logo" className="h-10 mb-2" />
-            <p className="text-sm mb-2">Khám phá phim mới & trailer hot tại MovieHub!</p>
+            <img src={assets.logo} alt="KINOX Logo" className="h-10 mb-2" />
+            <p className="text-sm mb-2">Đặt vé nhanh chóng & trải nghiệm điện ảnh đỉnh cao tại KINOX!</p>
           </div>
 
           {/* Navigation Sections */}
@@ -124,7 +124,7 @@ const Footer = () => {
 
         <div className="flex flex-col md:flex-row justify-between items-center border-t border-gray-700 pt-2">
           <SocialLinks links={socialLinks} />
-          <p className="text-sm mt-2 md:mt-0">© {new Date().getFullYear()} MovieHub. All rights reserved.</p>
+          <p className="text-sm mt-2 md:mt-0">© {new Date().getFullYear()} KINOX. All rights reserved.</p>
         </div>
       </div>
 

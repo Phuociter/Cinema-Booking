@@ -225,7 +225,9 @@ const Favorites = () => {
                             aria-label="Sắp xếp phim yêu thích"
                         >
                             <option value="latest">Mới nhất</option>
+                            {/* Tạm ẩn lọc theo đánh giá
                             <option value="rating">Đánh giá cao</option>
+                            */}
                             <option value="title">Tên phim A-Z</option>
                         </select>
 

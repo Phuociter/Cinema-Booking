@@ -26,6 +26,16 @@ export const useCinemas = {
     return await axiosInstance.get(`/auditoriums/${auditoriumId}/seats`);
   },
 
+  // Lấy danh sách loại ghế (Standard, VIP, Couple...)
+  getSeatTypes: async () => {
+    return await axiosInstance.get('/seat-types');
+  },
+
+  // Cập nhật loại ghế hàng loạt cho phòng chiếu
+  updateSeatLayout: async (auditoriumId, seats) => {
+    return await axiosInstance.put(`/auditoriums/${auditoriumId}/seats/layout`, { seats });
+  },
+
   // ----- Admin: CRUD cụm rạp -----
   createCinema: async (data) => await axiosInstance.post('/cinemas', data),
   updateCinema: async (id, data) => await axiosInstance.put(`/cinemas/${id}`, data),

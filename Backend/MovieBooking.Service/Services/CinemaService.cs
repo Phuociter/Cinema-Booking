@@ -51,7 +51,21 @@ public class CinemaService : ICinemaService
             AuditoriumId = s.AuditoriumId,
             Row = s.RowLabel,
             Number = s.ColumnNumber,
-            SeatType = s.SeatType.Name
+            SeatTypeId = s.SeatTypeId,
+            SeatType = s.SeatType.Name,
+            ColorCode = s.SeatType.ColorCode
+        }).ToList();
+    }
+
+    public async Task<List<SeatTypeDto>> GetSeatTypesAsync()
+    {
+        var types = await _repo.GetSeatTypesAsync();
+        return types.Select(t => new SeatTypeDto
+        {
+            Id = t.Id,
+            Name = t.Name,
+            ColorCode = t.ColorCode,
+            ExtraPrice = t.ExtraPrice
         }).ToList();
     }
 

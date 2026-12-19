@@ -147,8 +147,19 @@ const AdminUsers = () => {
     setEditingUser(null);
   };
 
+  const FULL_NAME_PATTERN = /^[\p{L}\s]+$/u;
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    const trimmedName = form.fullName.trim();
+    if (!trimmedName) {
+      toast.error('Họ và tên không được để trống.');
+      return;
+    }
+    if (!FULL_NAME_PATTERN.test(trimmedName)) {
+      toast.error('Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.');
+      return;
+    }
     if (modalMode === 'edit' && isSelf(editingUser ?? {}) && form.role !== 'Admin') {
       toast.error('Không thể tự tước quyền Quản trị viên của tài khoản đang sử dụng.');
       return;
@@ -384,7 +395,7 @@ const AdminUsers = () => {
                 <td className="px-4 py-4">
                   <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${item.authProvider?.toLowerCase() === 'clerk' ? 'border-violet-500/30 bg-violet-500/10 text-violet-300' : 'border-slate-500/30 bg-slate-500/10 text-slate-300'}`}>
                     {item.authProvider?.toLowerCase() === 'clerk' ? <BadgeCheck className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}
-                    {item.authProvider?.toLowerCase() === 'clerk' ? 'Clerk / Google' : 'Nội bộ'}
+                    {item.authProvider?.toLowerCase() === 'clerk' ? 'Clerk / Google' : 'Local'}
                   </span>
                 </td>
                 <td className="px-4 py-4">
@@ -481,7 +492,24 @@ const AdminUsers = () => {
                     required
                     maxLength={150}
                     value={form.fullName}
-                    onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))}
+                    onChange={(event) => {
+                      const nextValue = event.target.value;
+                      setForm((current) => ({ ...current, fullName: nextValue }));
+                      const trimmed = nextValue.trim();
+                      if (trimmed && !FULL_NAME_PATTERN.test(trimmed)) {
+                        event.target.setCustomValidity('Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.');
+                      } else {
+                        event.target.setCustomValidity('');
+                      }
+                    }}
+                    onInvalid={(event) => {
+                      const trimmed = event.target.value.trim();
+                      if (!trimmed) {
+                        event.target.setCustomValidity('Vui lòng điền vào ô này.');
+                      } else if (!FULL_NAME_PATTERN.test(trimmed)) {
+                        event.target.setCustomValidity('Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt.');
+                      }
+                    }}
                     className="mt-1.5 w-full rounded-lg border border-white/10 bg-zinc-950 px-3 py-2.5 text-white outline-none focus:border-red-500"
                   />
                 </label>

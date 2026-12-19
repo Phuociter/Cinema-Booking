@@ -5,12 +5,14 @@ using MovieBooking.Service.DTOs;
 using MovieBooking.Service.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace MovieBooking.Service.Services
 {
     public class SnackService : ISnackService
     {
+        private static readonly Regex SnackTextRegex = new(@"^(?=.*[\p{L}\p{N}])[\p{L}\p{N}\s.,-]+$", RegexOptions.Compiled);
         private readonly ISnackRepository _snackRepository;
         private readonly IMapper _mapper;
 
@@ -41,6 +43,8 @@ namespace MovieBooking.Service.Services
 
         public async Task<SnackDto> CreateSnackAsync(SnackDto snackDto)
         {
+            ValidateSnackText(snackDto.Name, snackDto.Description);
+
             if (snackDto.CategoryId.HasValue && !await _snackRepository.SnackCategoryExistsAsync(snackDto.CategoryId.Value))
             {
                 throw new ArgumentException("Danh mục bắp nước không tồn tại.");
@@ -49,10 +53,10 @@ namespace MovieBooking.Service.Services
             var snack = new Snack
             {
                 Id = Guid.NewGuid(),
-                Name = snackDto.Name ?? string.Empty,
+                Name = snackDto.Name!.Trim(),
                 CategoryId = snackDto.CategoryId,
                 ImageUrl = snackDto.ImageUrl,
-                Description = snackDto.Description
+                Description = string.IsNullOrWhiteSpace(snackDto.Description) ? null : snackDto.Description.Trim()
             };
 
             await _snackRepository.AddSnackAsync(snack);
@@ -64,18 +68,34 @@ namespace MovieBooking.Service.Services
             var snack = await _snackRepository.GetActiveSnackByIdAsync(id);
             if (snack == null) return false;
 
+            ValidateSnackText(snackDto.Name, snackDto.Description);
+
             if (snackDto.CategoryId.HasValue && !await _snackRepository.SnackCategoryExistsAsync(snackDto.CategoryId.Value))
             {
                 throw new ArgumentException("Danh mục bắp nước không tồn tại.");
             }
 
-            snack.Name = snackDto.Name ?? snack.Name;
+            snack.Name = snackDto.Name!.Trim();
             snack.CategoryId = snackDto.CategoryId ?? snack.CategoryId;
             snack.ImageUrl = snackDto.ImageUrl;
-            snack.Description = snackDto.Description;
+            snack.Description = string.IsNullOrWhiteSpace(snackDto.Description) ? null : snackDto.Description.Trim();
 
             await _snackRepository.UpdateAsync();
             return true;
+        }
+
+        private static void ValidateSnackText(string? name, string? description)
+        {
+            var trimmedName = name?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(trimmedName) || !SnackTextRegex.IsMatch(trimmedName))
+            {
+                throw new ArgumentException("Tên món không được để trống hoặc chứa ký tự đặc biệt.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(description) && !SnackTextRegex.IsMatch(description.Trim()))
+            {
+                throw new ArgumentException("Mô tả món không được chứa ký tự đặc biệt.");
+            }
         }
 
         public async Task<bool> DeleteSnackAsync(Guid id)

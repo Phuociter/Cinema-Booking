@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -20,6 +21,8 @@ public sealed class AuthService : IAuthService
     private const int BadRequest = 400;
     private const int Unauthorized = 401;
     private const int Conflict = 409;
+    private static readonly Regex FullNameRegex = new(@"^[\p{L}\s]+$", RegexOptions.Compiled);
+    private static readonly Regex PhoneRegex = new(@"^[0-9]{10}$", RegexOptions.Compiled);
 
     private readonly IUserRepository _userRepository;
     private readonly IUserProfileService _userProfileService;
@@ -43,12 +46,22 @@ public sealed class AuthService : IAuthService
 
     public async Task<AuthOperationResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.FullName))
+        var normalizedFullName = request.FullName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(normalizedFullName))
             return new(BadRequest, new { message = "Họ và tên không được để trống" });
+        if (!FullNameRegex.IsMatch(normalizedFullName))
+            return new(BadRequest, new { message = "Họ và tên chỉ được chứa chữ cái và khoảng trắng, không chứa số hoặc ký tự đặc biệt" });
+
+        var normalizedPhone = request.Phone?.Trim() ?? string.Empty;
+        if (!PhoneRegex.IsMatch(normalizedPhone))
+            return new(BadRequest, new { message = "Số điện thoại phải gồm đúng 10 chữ số" });
+
         if (string.IsNullOrWhiteSpace(request.Email))
             return new(BadRequest, new { message = "Email không được để trống" });
         if (string.IsNullOrWhiteSpace(request.Password))
             return new(BadRequest, new { message = "Mật khẩu không được để trống" });
+        if (request.Password.Length < 6)
+            return new(BadRequest, new { message = "Mật khẩu phải có tối thiểu 6 ký tự" });
 
         var normalizedEmail = request.Email.Trim();
         if (await _userRepository.GetActiveUserByExactEmailAsync(normalizedEmail, false, cancellationToken) is not null)
@@ -57,9 +70,9 @@ public sealed class AuthService : IAuthService
         var user = new User
         {
             Id = Guid.NewGuid(),
-            FullName = request.FullName.Trim(),
+            FullName = normalizedFullName,
             Email = normalizedEmail,
-            Phone = request.Phone,
+            Phone = normalizedPhone,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow

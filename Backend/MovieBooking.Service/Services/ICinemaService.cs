@@ -8,6 +8,7 @@ public interface ICinemaService
     Task<List<CinemaDto>> GetCinemasAsync(string? city = null);
     Task<CinemaDto?> GetCinemaByIdAsync(Guid id);
     Task<List<SeatDto>> GetSeatsByAuditoriumIdAsync(Guid auditoriumId);
+    Task<List<SeatTypeDto>> GetSeatTypesAsync();
 
     // ---- Admin CRUD (Cinema & Auditorium) ----
     Task<CinemaDto> CreateCinemaAsync(CinemaUpsertRequest request);

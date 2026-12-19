@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useShowtimes } from '../api';
+import { useNavigate } from 'react-router-dom';
+import { axiosInstance, useShowtimes } from '../api';
 import { resolvePoster, handleImageError } from '../utils/imageHelper';
 import { 
   Calendar, 
@@ -45,7 +46,15 @@ const generate30Days = () => {
   return days;
 };
 
+const formatReleaseDate = (releaseDate) => {
+  if (!releaseDate) return 'Đang cập nhật';
+  const d = new Date(releaseDate);
+  if (Number.isNaN(d.getTime())) return 'Đang cập nhật';
+  return d.toLocaleDateString('vi-VN');
+};
+
 const Releases = () => {
+  const navigate = useNavigate();
   const all30Days = useMemo(() => generate30Days(), []);
   const tier1Days = useMemo(() => all30Days.slice(0, 15), [all30Days]);
   const tier2Days = useMemo(() => all30Days.slice(15, 30), [all30Days]);
@@ -53,6 +62,7 @@ const Releases = () => {
   const [selectedDate, setSelectedDate] = useState(() => all30Days[0]?.dateStr || '');
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [movieMetaMap, setMovieMetaMap] = useState({});
   
   // Cache lịch chiếu theo ngày: { [dateStr]: showtimes[] }
   const [showtimesByDate, setShowtimesByDate] = useState({});
@@ -69,6 +79,28 @@ const Releases = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedDate, searchQuery]);
+
+  // Nạp thông tin phim (ngày công chiếu, thời lượng, độ tuổi) một lần để hiển thị chính xác trên thẻ phim
+  useEffect(() => {
+    let isMounted = true;
+    axiosInstance
+      .get('/movies', { params: { page: 1, pageSize: 100 } })
+      .then((res) => {
+        if (!isMounted) return;
+        const items = res?.items || res?.data?.items || [];
+        const map = {};
+        items.forEach((m) => {
+          if (m?.id) map[m.id] = m;
+        });
+        setMovieMetaMap(map);
+      })
+      .catch(() => {
+        // Không chặn hiển thị lịch chiếu nếu gọi danh mục phim thất bại
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Tải danh sách suất chiếu của ngày đang chọn
   useEffect(() => {
@@ -114,13 +146,15 @@ const Releases = () => {
 
     currentShowtimes.forEach((st) => {
       if (!movieMap.has(st.movieId)) {
+        const meta = movieMetaMap[st.movieId];
         movieMap.set(st.movieId, {
           id: st.movieId,
           title: st.movieTitle,
-          posterUrl: st.posterUrl,
-          durationMin: 95,
-          ageRating: 'P',
-          ratingScore: 8.8,
+          posterUrl: st.posterUrl || meta?.posterUrl,
+          durationMin: meta?.durationMin || 95,
+          ageRating: meta?.ageRating || 'P',
+          ratingScore: meta?.ratingScore ?? 8.8,
+          releaseDate: meta?.releaseDate || null,
           showtimes: [],
           cinemas: new Set(),
         });
@@ -134,7 +168,7 @@ const Releases = () => {
     });
 
     return Array.from(movieMap.values());
-  }, [currentShowtimes]);
+  }, [currentShowtimes, movieMetaMap]);
 
   // Lọc theo ô tìm kiếm tên phim
   const filteredMovies = useMemo(() => {
@@ -285,7 +319,16 @@ const Releases = () => {
               {paginatedMovies.map((movie) => (
                 <div
                   key={movie.id}
-                  className="group bg-gradient-to-b from-white/[0.07] to-white/[0.02] hover:from-white/[0.12] hover:to-white/[0.05] border border-white/10 hover:border-red-500/40 rounded-3xl p-4 shadow-xl transition-all duration-300 flex flex-col justify-between"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/movies/${movie.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/movies/${movie.id}`);
+                    }
+                  }}
+                  className="group cursor-pointer bg-gradient-to-b from-white/[0.07] to-white/[0.02] hover:from-white/[0.12] hover:to-white/[0.05] border border-white/10 hover:border-red-500/40 rounded-3xl p-4 shadow-xl transition-all duration-300 flex flex-col justify-between"
                 >
                   <div>
                     <div className="relative overflow-hidden rounded-2xl mb-3.5 aspect-[2/3]">
@@ -319,14 +362,18 @@ const Releases = () => {
 
                   </div>
 
-                  {/* HÀNG DƯỚI CÙNG: THU GỌN NÚT MUA VÉ VỀ GÓC PHẢI */}
+                  {/* HÀNG DƯỚI CÙNG: NGÀY CÔNG CHIẾU & NÚT MUA VÉ */}
                   <div className="flex items-center justify-between pt-2 mt-auto border-t border-white/5">
-                    <span className="text-xs text-red-400 font-medium">
-                      {movie.showtimes.length} suất chiếu
+                    <span className="flex items-center gap-1 text-xs text-gray-300 font-medium" title="Ngày công chiếu">
+                      <Calendar className="w-3.5 h-3.5 text-red-400" />
+                      {formatReleaseDate(movie.releaseDate)}
                     </span>
 
                     <button
-                      onClick={() => handleOpenBookingModal(movie)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenBookingModal(movie);
+                      }}
                       className="px-3.5 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold transition-all duration-200 flex items-center gap-1.5 shadow-md shadow-red-600/30 border border-red-500/80 cursor-pointer uppercase tracking-wider hover:scale-105"
                     >
                       <Ticket className="w-3.5 h-3.5" />

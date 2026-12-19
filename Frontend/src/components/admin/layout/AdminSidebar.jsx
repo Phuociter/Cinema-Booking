@@ -22,8 +22,8 @@ export const AdminSidebar = ({ isOpen, onClose }) => {
       >
         {/* Brand / Logo */}
         <div className="flex h-12 items-center justify-between border-b border-zinc-800 px-4">
-          <div className="text-base font-semibold text-zinc-100 tracking-wide">
-            Cinema<span className="text-primary">.</span>admin
+          <div className="text-base font-bold text-zinc-100 tracking-wider">
+            KINO<span className="text-primary">X</span><span className="ml-1 text-xs font-medium text-zinc-400">admin</span>
           </div>
           <button
             type="button"

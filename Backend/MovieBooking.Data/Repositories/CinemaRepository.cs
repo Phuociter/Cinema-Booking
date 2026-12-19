@@ -103,6 +103,14 @@ public class CinemaRepository : ICinemaRepository
         _context.Seats.AsNoTracking()
             .Include(s => s.SeatType)
             .Where(s => s.AuditoriumId == auditoriumId)
+            .OrderBy(s => s.RowLabel)
+            .ThenBy(s => s.ColumnNumber)
+            .ToListAsync();
+
+    public Task<List<SeatType>> GetSeatTypesAsync() =>
+        _context.SeatTypes.AsNoTracking()
+            .OrderBy(t => t.ExtraPrice)
+            .ThenBy(t => t.Name)
             .ToListAsync();
 
     public Task<bool> AuditoriumHasSeatsAsync(Guid auditoriumId) =>

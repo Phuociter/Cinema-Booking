@@ -83,9 +83,12 @@ public class PaymentsController : ControllerBase
         var requestType = "payWithMethod";
         var extraData = "";
 
+        var returnSeparator = momo.ReturnUrl.Contains('?') ? "&" : "?";
+        var redirectUrl = $"{momo.ReturnUrl}{returnSeparator}bookingId={booking.Id}";
+
         // Raw signature alphabetical order:
         // accessKey, amount, extraData, ipnUrl, orderId, orderInfo, partnerCode, redirectUrl, requestId, requestType
-        var rawSignature = $"accessKey={momo.AccessKey}&amount={amount}&extraData={extraData}&ipnUrl={momo.NotifyUrl}&orderId={orderId}&orderInfo={orderInfo}&partnerCode={momo.PartnerCode}&redirectUrl={momo.ReturnUrl}&requestId={requestId}&requestType={requestType}";
+        var rawSignature = $"accessKey={momo.AccessKey}&amount={amount}&extraData={extraData}&ipnUrl={momo.NotifyUrl}&orderId={orderId}&orderInfo={orderInfo}&partnerCode={momo.PartnerCode}&redirectUrl={redirectUrl}&requestId={requestId}&requestType={requestType}";
         var signature = ComputeHmacSha256(rawSignature, momo.SecretKey);
 
         var momoRequestPayload = new
@@ -93,7 +96,7 @@ public class PaymentsController : ControllerBase
             partnerCode = momo.PartnerCode,
             requestType,
             ipnUrl = momo.NotifyUrl,
-            redirectUrl = momo.ReturnUrl,
+            redirectUrl,
             orderId,
             amount,
             orderInfo,

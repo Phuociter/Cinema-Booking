@@ -336,6 +336,7 @@ const MovieDetail = () => {
                 >
                   <Ticket className="w-5 h-5" /> Đặt Vé Ngay
                 </button>
+                {/* Tạm ẩn chức năng Xem Trailer
                 {movie.trailerUrl ? (
                   <a
                     href={movie.trailerUrl}
@@ -353,6 +354,7 @@ const MovieDetail = () => {
                     <Play className="w-5 h-5" /> Trailer chưa khả dụng
                   </button>
                 )}
+                */}
                 <button
                   onClick={toggleFavorite}
                   className={`px-6 py-3 ${
@@ -428,7 +430,7 @@ const MovieDetail = () => {
           </div>
         )}
 
-        {/* Trailer Section */}
+        {/* Tạm ẩn Trailer Section
         <div className="mb-12">
           <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
             <Play className="w-6 h-6 text-red-500" /> Trailer Phim
@@ -449,6 +451,7 @@ const MovieDetail = () => {
             </div>
           )}
         </div>
+        */}
 
         {/* Phim Bạn Có Thể Thích (Gợi ý thật từ API) */}
         {relatedMovies.length > 0 && (

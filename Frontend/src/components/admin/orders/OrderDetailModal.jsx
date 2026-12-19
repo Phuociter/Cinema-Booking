@@ -214,46 +214,54 @@ export const OrderDetailModal = ({ orderId, isOpen, onClose }) => {
           </section>
 
           {/* 4. Danh sách vé */}
-          {detail.ticketCount > 0 && Array.isArray(detail.tickets) && detail.tickets.length > 0 && (
-            <section className="bg-zinc-950/60 border border-zinc-800/80 rounded-md p-3.5 space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 pb-1.5 border-b border-zinc-800/60">
-                Danh sách vé ({detail.tickets.length})
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-zinc-800 text-zinc-400">
-                      <th className="py-1.5 px-2 font-medium">Hàng</th>
-                      <th className="py-1.5 px-2 font-medium">Số ghế</th>
-                      <th className="py-1.5 px-2 font-medium">Loại ghế</th>
-                      <th className="py-1.5 px-2 font-medium text-right">Giá vé</th>
-                      <th className="py-1.5 px-2 font-medium text-center">QR vé</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
-                    {detail.tickets.map((t) => (
-                      <tr key={t.id || t.seatCode}>
-                        <td className="py-1.5 px-2 font-mono text-zinc-300">{t.rowLabel || '—'}</td>
-                        <td className="py-1.5 px-2 font-mono font-medium text-zinc-200">{t.columnNumber || t.seatCode}</td>
-                        <td className="py-1.5 px-2 text-zinc-300">{t.seatTypeName}</td>
-                        <td className="py-1.5 px-2 text-right font-medium text-zinc-200">{formatCurrency(t.price)}</td>
-                        <td className="py-1.5 px-2">
-                          <div className="mx-auto w-fit rounded bg-white p-1.5">
-                            <QRCodeSVG
-                              value={t.qrCode || `TICKET-${t.id}`}
-                              size={72}
-                              level="H"
-                              aria-label={`Mã QR vé ghế ${t.seatCode}`}
-                            />
-                          </div>
-                        </td>
+          {detail.ticketCount > 0 && Array.isArray(detail.tickets) && detail.tickets.length > 0 && (() => {
+            const normalizedStatus = (detail.displayStatus || detail.status || '').toLowerCase();
+            const hideTicketQr = normalizedStatus === 'cancelled' || normalizedStatus === 'expired';
+            return (
+              <section className="bg-zinc-950/60 border border-zinc-800/80 rounded-md p-3.5 space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 pb-1.5 border-b border-zinc-800/60">
+                  Danh sách vé ({detail.tickets.length})
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-zinc-400">
+                        <th className="py-1.5 px-2 font-medium">Hàng</th>
+                        <th className="py-1.5 px-2 font-medium">Số ghế</th>
+                        <th className="py-1.5 px-2 font-medium">Loại ghế</th>
+                        <th className="py-1.5 px-2 font-medium text-right">Giá vé</th>
+                        {!hideTicketQr && (
+                          <th className="py-1.5 px-2 font-medium text-center">QR vé</th>
+                        )}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {detail.tickets.map((t) => (
+                        <tr key={t.id || t.seatCode}>
+                          <td className="py-1.5 px-2 font-mono text-zinc-300">{t.rowLabel || '—'}</td>
+                          <td className="py-1.5 px-2 font-mono font-medium text-zinc-200">{t.columnNumber || t.seatCode}</td>
+                          <td className="py-1.5 px-2 text-zinc-300">{t.seatTypeName}</td>
+                          <td className="py-1.5 px-2 text-right font-medium text-zinc-200">{formatCurrency(t.price)}</td>
+                          {!hideTicketQr && (
+                            <td className="py-1.5 px-2">
+                              <div className="mx-auto w-fit rounded bg-white p-1.5">
+                                <QRCodeSVG
+                                  value={t.qrCode || `TICKET-${t.id}`}
+                                  size={72}
+                                  level="H"
+                                  aria-label={`Mã QR vé ghế ${t.seatCode}`}
+                                />
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* 5. Bắp nước (ẩn nếu rỗng) */}
           {Array.isArray(detail.snacks) && detail.snacks.length > 0 && (

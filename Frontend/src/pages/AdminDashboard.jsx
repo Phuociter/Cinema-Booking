@@ -3,10 +3,12 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
+  Building2,
   CalendarDays,
   CircleDollarSign,
   Film,
   RefreshCw,
+  Search,
   ShieldCheck,
   Ticket,
   TrendingUp,
@@ -53,6 +55,128 @@ const getDefaultRange = () => {
 };
 
 const formatDateKey = (value) => String(value).slice(0, 10);
+
+const getInclusiveToUtcIso = (dateStr) => {
+  const nextDay = new Date(`${dateStr}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  return nextDay.toISOString();
+};
+
+function OccupancyRatesCard({ rates = [], isLoading }) {
+  const [search, setSearch] = useState('');
+  const [showAll, setShowAll] = useState(false);
+
+  const sortedAndFiltered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...rates]
+      .filter((item) => {
+        if (!q) return true;
+        return (
+          item.cinemaName?.toLowerCase().includes(q) ||
+          item.city?.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (b.occupancyRate - a.occupancyRate) || (b.reservedSeats - a.reservedSeats));
+  }, [rates, search]);
+
+  const totals = useMemo(() => {
+    const totalSeats = rates.reduce((sum, r) => sum + (r.totalSeats ?? 0), 0);
+    const reservedSeats = rates.reduce((sum, r) => sum + (r.reservedSeats ?? 0), 0);
+    const avgRate = totalSeats > 0 ? Math.round((reservedSeats * 10000) / totalSeats) / 100 : 0;
+    return { totalSeats, reservedSeats, avgRate };
+  }, [rates]);
+
+  const visible = showAll ? sortedAndFiltered : sortedAndFiltered.slice(0, 8);
+
+  return (
+    <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Building2 className="h-4 w-4 text-cyan-300" />
+            Tỷ lệ lấp đầy ghế theo cụm rạp
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Tổng toàn hệ thống kỳ này:{' '}
+            <span className="font-medium text-cyan-200">{totals.reservedSeats.toLocaleString('vi-VN')}</span> /{' '}
+            {totals.totalSeats.toLocaleString('vi-VN')} ghế ({totals.avgRate}%).
+          </p>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setShowAll(false); }}
+            placeholder="Tìm cụm rạp hoặc tỉnh/thành..."
+            className="w-full rounded-lg border border-white/10 bg-zinc-950 py-2 pl-8 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-red-500/60"
+          />
+        </div>
+      </div>
+
+      {isLoading && !rates.length ? (
+        <div className="h-40 animate-pulse rounded-xl bg-white/[0.03]" />
+      ) : visible.length ? (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th className="px-3 py-2 font-medium">#</th>
+                  <th className="px-3 py-2 font-medium">Cụm rạp</th>
+                  <th className="px-3 py-2 font-medium">Tỉnh/thành</th>
+                  <th className="px-3 py-2 font-medium text-right">Ghế đã đặt / Tổng ghế</th>
+                  <th className="px-3 py-2 font-medium w-52">Tỷ lệ lấp đầy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {visible.map((item, idx) => {
+                  const pct = Math.min(100, Math.max(0, Number(item.occupancyRate ?? 0)));
+                  return (
+                    <tr key={item.cinemaId} className="hover:bg-white/[0.02]">
+                      <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
+                      <td className="px-3 py-2.5 font-medium text-white">{item.cinemaName}</td>
+                      <td className="px-3 py-2.5 text-slate-400">{item.city || '—'}</td>
+                      <td className="px-3 py-2.5 text-right text-slate-300">
+                        <span className="font-semibold text-white">{(item.reservedSeats ?? 0).toLocaleString('vi-VN')}</span>
+                        {' / '}
+                        {(item.totalSeats ?? 0).toLocaleString('vi-VN')}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-12 text-right font-semibold text-cyan-200">{pct.toFixed(2)}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {sortedAndFiltered.length > 8 && (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAll((prev) => !prev)}
+                className="rounded-lg border border-white/10 px-4 py-1.5 text-xs text-slate-300 transition hover:bg-white/5 hover:text-white cursor-pointer"
+              >
+                {showAll ? 'Thu gọn' : `Xem tất cả ${sortedAndFiltered.length} cụm rạp`}
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="py-8 text-center text-sm text-slate-400">Không có cụm rạp phù hợp trong khoảng thời gian này.</p>
+      )}
+    </section>
+  );
+}
 
 function RevenueChart({ dailyTotals = [], from, to }) {
   const points = useMemo(() => {
@@ -166,6 +290,7 @@ export default function AdminDashboard() {
   const [dateTo, setDateTo] = useState(initialRange.to);
   const [report, setReport] = useState(null);
   const [topMovies, setTopMovies] = useState([]);
+  const [occupancyRates, setOccupancyRates] = useState([]);
   const [isReportLoading, setIsReportLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [accountSummary, setAccountSummary] = useState(null);
@@ -213,11 +338,16 @@ export default function AdminDashboard() {
     Promise.all([
       useAdminDashboard.getOverview({ from: dateFrom, to: dateTo }),
       useAdminDashboard.getTopMovies({ top: 5, from: dateFrom, to: dateTo }),
+      useAdminDashboard.getOccupancyRates({
+        from: `${dateFrom}T00:00:00Z`,
+        to: getInclusiveToUtcIso(dateTo),
+      }).catch(() => []),
     ])
-      .then(([overview, movies]) => {
+      .then(([overview, movies, occupancy]) => {
         if (!active) return;
         setReport(overview);
         setTopMovies(Array.isArray(movies) ? movies : []);
+        setOccupancyRates(Array.isArray(occupancy) ? occupancy : []);
       })
       .catch((error) => {
         if (active) toast.error(error.message || 'Không thể tải báo cáo doanh thu.');
@@ -417,6 +547,8 @@ export default function AdminDashboard() {
             )}
           </article>
         </section>
+
+        <OccupancyRatesCard rates={occupancyRates} isLoading={isReportLoading} />
 
         <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <article className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70">

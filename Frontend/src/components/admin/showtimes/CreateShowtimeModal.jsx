@@ -13,6 +13,9 @@ import {
 import { useShowtimes } from '../../../api/useShowtimes';
 import { formatTime } from '../../../lib/formatters';
 
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
 export const CreateShowtimeModal = ({ isOpen, onClose, cinemas = [], movies = [], onSuccess }) => {
   const [movieId, setMovieId] = useState('');
   const [cinemaId, setCinemaId] = useState('');
@@ -53,6 +56,7 @@ export const CreateShowtimeModal = ({ isOpen, onClose, cinemas = [], movies = []
     roomShowtimes.filter((s) => s.auditoriumId === currentAuditoriumId)
   ), [roomShowtimes, currentAuditoriumId]);
 
+  const [startHour = '12', startMinute = '50'] = (startTime || '12:50').split(':');
   const startDec = toDecimalHour(startTime);
   const endDec = startDec + durationMin / 60;
   const conflict = filteredRoomShowtimes.find((s) => (
@@ -118,9 +122,33 @@ export const CreateShowtimeModal = ({ isOpen, onClose, cinemas = [], movies = []
               {auditoriums.map((a) => (<option key={a.id} value={a.id}>{a.name} · {a.hallType}</option>))}
             </select>
             <label className="text-zinc-400">Ngày</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded p-1.5 text-zinc-200 outline-none" />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              onClick={(e) => e.currentTarget.showPicker?.()}
+              className="bg-zinc-950 border border-zinc-800 rounded p-1.5 text-zinc-200 outline-none [color-scheme:dark] cursor-pointer"
+            />
             <label className="text-zinc-400">Bắt đầu</label>
-            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="bg-zinc-950 border border-zinc-800 rounded p-1.5 text-zinc-200 outline-none font-mono" />
+            <div className="flex items-center gap-1.5 font-mono">
+              <select
+                aria-label="Giờ bắt đầu"
+                value={startHour}
+                onChange={(e) => setStartTime(`${e.target.value}:${startMinute}`)}
+                className="flex-1 bg-zinc-950 border border-zinc-800 rounded p-1.5 text-zinc-200 outline-none cursor-pointer"
+              >
+                {HOUR_OPTIONS.map((h) => (<option key={h} value={h}>{h} giờ</option>))}
+              </select>
+              <span className="text-zinc-500 font-bold">:</span>
+              <select
+                aria-label="Phút bắt đầu"
+                value={startMinute}
+                onChange={(e) => setStartTime(`${startHour}:${e.target.value}`)}
+                className="flex-1 bg-zinc-950 border border-zinc-800 rounded p-1.5 text-zinc-200 outline-none cursor-pointer"
+              >
+                {MINUTE_OPTIONS.map((m) => (<option key={m} value={m}>{m} phút</option>))}
+              </select>
+            </div>
             <label className="text-zinc-400">Kết thúc</label>
             <input disabled value={calculateEndTimeString(startTime, durationMin)} className="bg-zinc-900 border border-zinc-800 rounded p-1.5 font-mono text-zinc-400 cursor-not-allowed" />
             <label className="text-zinc-400">Giá cơ bản</label>

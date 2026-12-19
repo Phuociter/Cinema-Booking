@@ -83,7 +83,7 @@ export const SearchableSelect = ({
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 w-64 max-h-72 rounded-md border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/80 z-50 flex flex-col text-xs">
+        <div className="absolute top-full left-0 mt-1 min-w-64 w-full max-h-72 rounded-md border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/80 z-50 flex flex-col text-xs">
           {/* Ô input tìm kiếm */}
           <div className="relative mb-1.5 shrink-0">
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-zinc-400" />
